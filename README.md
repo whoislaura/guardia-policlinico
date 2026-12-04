@@ -92,6 +92,8 @@ Las pruebas unitarias cubren lista y cola vacías, un elemento, inserción, extr
 
 **Equipo 08** · Ingeniería Informática
 
-- Laura García Miguel.
-
-Lista de integrantes por confirmar con el equipo.
+- Laura García Miguel
+- Reynaldo A. Ramos Alvarez
+- Anyelo Monterrey
+- Carlos Daniel Hernandez Diaz
+- Alejandro Martinez Gonzalez
