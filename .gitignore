@@ -1,0 +1,51 @@
+# Compilación, informes de pruebas y archivos empaquetados
+target/
+/out/
+/build/
+*.class
+*.jar
+*.war
+*.ear
+
+# Configuración local de herramientas y del editor
+/.idea/
+/.vscode/
+/.codex/
+*.iml
+*.ipr
+*.iws
+.DS_Store
+Thumbs.db
+
+# Archivos temporales, registros y copias de seguridad
+/tmp/
+/output/is2/prototipo-cola/
+*.log
+*.tmp
+*.bak
+*.backup
+*_respaldo.eap
+*.ldb
+*.laccdb
+
+# Configuración con credenciales, claves y datos locales de PostgreSQL
+.env
+.env.*
+!.env.example
+!.env.*.example
+.pgpass
+pgpass.conf
+/config/local.*
+*.local.properties
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.dump
+*.sql.gz
+*_dump.sql
+pgdata/
+
+# El enunciado ya se conserva en su versión Markdown
+/Equipo_08_Atencion_con_prioridad_en_el_cuerpo_de_guardia_de_un_policli.pdf

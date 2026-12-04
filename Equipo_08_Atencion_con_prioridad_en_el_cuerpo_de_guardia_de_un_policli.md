@@ -1,0 +1,35 @@
+# Ejercicio 31
+
+## Atención con prioridad en el cuerpo de guardia de un policlínico
+
+### Situación
+
+La dirección de un policlínico ha solicitado un sistema informático para organizar el trabajo de su cuerpo de guardia, donde se atiende a pacientes que llegan sin cita. En la actualidad el orden de atención depende de la memoria de la enfermera de triaje y de anotaciones en papel, lo que provoca que algunos pacientes graves esperen más de lo debido y que, al final de la jornada, el director no disponga de información confiable sobre lo ocurrido en la guardia.
+
+El protocolo vigente establece que cada paciente se clasifica al llegar en uno de tres niveles: rojo, cuando requiere atención inmediata; amarillo, cuando el caso es urgente; y verde, cuando puede esperar. Un paciente rojo se atiende siempre antes que cualquier paciente amarillo o verde, y dentro de un mismo nivel se respeta el orden de llegada, con una excepción: las embarazadas y los mayores de 75 años pasan delante del resto de los pacientes de su nivel, aunque entre ellos se mantiene también el orden en que llegaron. La prioridad de cada paciente se obtiene, por tanto, combinando su nivel de triaje, su condición de embarazada o mayor de 75 años y su hora de llegada.
+
+Del paciente se conocen su carné de identidad, nombre, fecha de nacimiento, sexo, dirección y teléfono. Cada vez que acude a la guardia, la enfermera de triaje registra una llegada, identificada por un número, en la que constan el paciente, la fecha y hora, el motivo de consulta, el nivel de triaje asignado, si se trata o no de una embarazada y el estado de la llegada, que puede ser en espera, en atención o atendido. Al registrarse la llegada, el paciente queda incorporado a la espera en la posición que le corresponde según su prioridad. Un mismo paciente no puede tener dos llegadas en espera al mismo tiempo.
+
+Mientras el paciente espera su estado puede empeorar, y en ese caso la enfermera de triaje debe poder reclasificarlo, lo que implica reubicarlo en la espera de acuerdo con su nuevo nivel. La reclasificación solo puede subir la prioridad de un paciente, nunca bajarla. Las enfermeras también se quejan de que algunos pacientes quedan olvidados, por lo que esperan que el sistema emita una alerta cuando un paciente amarillo lleve más de 30 minutos esperando o uno verde lleve más de 2 horas.
+
+Los médicos de guardia, de quienes se registran código, nombre, especialidad y registro profesional, necesitan llamar al siguiente paciente, que debe ser siempre el de mayor prioridad entre los que esperan. Terminada la consulta, el médico registra la atención, que vincula la llegada con el médico y recoge la hora de inicio, la hora de fin, el diagnóstico, el tratamiento indicado y el destino del paciente: alta, remisión al hospital o ingreso en observación. Cuando el destino es la remisión al hospital, es obligatorio registrar el diagnóstico presuntivo. Toda esta información debe almacenarse en una base de datos PostgreSQL.
+
+El sistema debe mostrar en todo momento los pacientes en espera agrupados por nivel. Por su parte, el director del policlínico desea consultar estadísticas de la guardia por nivel de triaje, por diagnóstico y por destino de los pacientes.
+
+Para gestionar a los pacientes en espera se exige implementar una cola de prioridad mediante clases propias, sin utilizar las colecciones de `java.util`. La implementación prevista es una lista enlazada ordenada por prioridad y por instante de llegada, en la que cada inserción se realiza en la posición ordenada que corresponde y la extracción se hace siempre por el frente; como alternativa se admite emplear tres colas simples, una por nivel, siempre que se mantenga la regla de las embarazadas y los mayores de 75 años. La estructura debe permitir incorporar una llegada, extraer al paciente de mayor prioridad, consultar quién está al frente sin extraerlo, saber si está vacía, conocer cuántos pacientes contiene y reclasificar a un paciente identificado por su carné de identidad asignándole un nuevo nivel.
+
+La sala de espera se representará en la interfaz como una cola de nodos coloreados en rojo, amarillo o verde según el nivel, con un símbolo que distinga a las embarazadas y a los mayores de 75 años y con el tiempo de espera visible en cada nodo. Cuando se reclasifique a un paciente, la interfaz mostrará su nodo desplazándose hasta la nueva posición.
+
+A modo de ejemplo, supóngase que en espera hay dos pacientes verdes y uno amarillo. Llega una embarazada a quien se clasifica como amarillo, y se ubica delante del paciente amarillo que ya esperaba. Poco después, uno de los pacientes verdes comienza a presentar dificultad respiratoria; la enfermera lo reclasifica a rojo y el paciente pasa al frente de la cola.
+
+### Condiciones técnicas
+
+La aplicación se desarrollará en Java, versión 17 o superior, con una interfaz gráfica de escritorio construida en Swing o en JavaFX, completamente en español y utilizable por personas sin conocimientos técnicos. La estructura de datos que el problema exige debe ser programada por el propio estudiante mediante clases propias, apoyándose en nodos, referencias o arreglos; no se admite el uso de las colecciones de `java.util`, como `ArrayList`, `LinkedList`, `Stack`, `Queue`, `Deque` o `PriorityQueue`, para representarla. La información se conservará en una base de datos PostgreSQL a la que se accederá mediante JDBC desde una capa de acceso a datos independiente, y el código se organizará en paquetes que separen el modelo, las estructuras de datos, el acceso a datos y la interfaz. Toda entrada del usuario debe validarse e informar los errores con mensajes claros, y si el sistema maneja contraseñas, estas se guardarán cifradas mediante una función de resumen.
+
+### Se pide
+
+A partir de la situación descrita, realice el análisis y diseño del sistema: elabore el modelo del dominio, especifique los requisitos funcionales y no funcionales que se desprenden del problema, construya el diagrama de casos de uso con la descripción expandida de los casos de uso principales, y obtenga el diagrama de clases del diseño, los diagramas de secuencia de las operaciones principales sobre la estructura de datos y, cuando corresponda, el diagrama de estados de la entidad principal.
+
+Diseñe la base de datos en PostgreSQL mediante el modelo entidad-relación y el modelo relacional normalizado hasta la tercera forma normal, y entregue el script de creación con las claves primarias, foráneas y restricciones que reflejen las reglas del negocio expresables en la base de datos, un script de datos de prueba que permita reproducir la situación de ejemplo descrita y al menos cinco consultas SQL que respondan a los reportes que el problema requiere.
+
+Implemente la aplicación en Java con su propia estructura de datos, una interfaz que represente visualmente dicha estructura después de cada operación y pruebas unitarias con JUnit que incluyan los casos de estructura vacía y de un solo elemento. Acompañe el código fuente de instrucciones breves para configurar la conexión a la base de datos y ejecutar la aplicación.
