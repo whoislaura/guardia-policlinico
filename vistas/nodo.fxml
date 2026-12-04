@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.text.Font?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:id="tarjeta" spacing="7" maxWidth="Infinity">
+  <padding><Insets top="12" right="12" bottom="12" left="12"/></padding>
+  <HBox spacing="10" alignment="CENTER_LEFT">
+   <Label text="" textFill="#486581" fx:id="numero"><font><Font name="Segoe UI Bold" size="12"/></font></Label>
+   <Label text="" textFill="#16324D" fx:id="nombre"><font><Font name="Segoe UI Bold" size="16"/></font></Label>
+   <Region HBox.hgrow="ALWAYS"/>
+   <Label text="" textFill="#16324D" fx:id="tiempo"><font><Font name="Segoe UI Bold" size="14"/></font></Label>
+  </HBox>
+  <HBox spacing="9" alignment="CENTER_LEFT">
+   <Label text="" textFill="#16324D" fx:id="etiquetaNivel"><font><Font name="Segoe UI Bold" size="13"/></font></Label>
+   <Label text="Embarazo" textFill="#16324D" fx:id="embarazo">
+    <font><Font name="Segoe UI" size="13"/></font>
+    <graphic><ImageView preserveRatio="true"><image>
+     <Image url="@embarazo.png" requestedWidth="20" requestedHeight="20" preserveRatio="true" smooth="true"/>
+    </image></ImageView></graphic>
+   </Label>
+   <Label text="Mayor de 75 años" textFill="#16324D" fx:id="mayor"><font><Font name="Segoe UI" size="13"/></font></Label>
+   <Label text="Espera prolongada" textFill="#9C2E38" fx:id="alerta"><font><Font name="Segoe UI Bold" size="13"/></font></Label>
+  </HBox>
+</VBox>

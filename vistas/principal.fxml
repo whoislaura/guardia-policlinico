@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.shape.SVGPath?>
+<?import javafx.scene.text.Font?>
+<BorderPane xmlns:fx="http://javafx.com/fxml/1" fx:id="fondo" prefWidth="1140" prefHeight="760">
+  <left><VBox fx:id="menu" spacing="9" prefWidth="224">
+    <padding><Insets top="20" right="20" bottom="20" left="20"/></padding>
+    <HBox spacing="10" alignment="CENTER_LEFT"><SVGPath content="M2 9 H7 V4 H13 V9 H18 V15 H13 V20 H7 V15 H2 Z" stroke="#C8E4F6" strokeWidth="1.6" strokeLineCap="ROUND" strokeLineJoin="ROUND" fill="TRANSPARENT"/><Label text="Policlínico" textFill="#FFFFFF" ><font><Font name="Segoe UI Bold" size="18"/></font></Label></HBox>
+    <Label text="" textFill="#C8E4F6" fx:id="rol"><font><Font name="Segoe UI" size="13"/></font></Label>
+    <Region minHeight="19"/>
+    <Button fx:id="espera" text="Sala de espera" maxWidth="Infinity" minHeight="42" alignment="CENTER_LEFT" graphicTextGap="12" textFill="WHITE"><font><Font name="Segoe UI Bold" size="14"/></font><graphic><SVGPath content="M3 4 H17 M3 9 H17 M3 14 H17" stroke="#C8E4F6" strokeWidth="1.6" strokeLineCap="ROUND" strokeLineJoin="ROUND" fill="TRANSPARENT"/></graphic></Button>
+    <Button fx:id="registrar" text="Registrar llegada" maxWidth="Infinity" minHeight="42" alignment="CENTER_LEFT" graphicTextGap="12" textFill="WHITE"><font><Font name="Segoe UI Bold" size="14"/></font><graphic><SVGPath content="M3 4 H17 V17 H3 Z M10 7 V14 M6.5 10.5 H13.5" stroke="#C8E4F6" strokeWidth="1.6" strokeLineCap="ROUND" strokeLineJoin="ROUND" fill="TRANSPARENT"/></graphic></Button>
+    <Button fx:id="atender" text="Atenciones" maxWidth="Infinity" minHeight="42" alignment="CENTER_LEFT" graphicTextGap="12" textFill="WHITE"><font><Font name="Segoe UI Bold" size="14"/></font><graphic><SVGPath content="M3 4 H17 V17 H3 Z M6 11 H8 L10 7 L12 13 L14 10" stroke="#C8E4F6" strokeWidth="1.6" strokeLineCap="ROUND" strokeLineJoin="ROUND" fill="TRANSPARENT"/></graphic></Button>
+    <Button fx:id="reportes" text="Reportes" maxWidth="Infinity" minHeight="42" alignment="CENTER_LEFT" graphicTextGap="12" textFill="WHITE"><font><Font name="Segoe UI Bold" size="14"/></font><graphic><SVGPath content="M3 3 V17 H17 M7 13 V9 M11 13 V6 M15 13 V4" stroke="#C8E4F6" strokeWidth="1.6" strokeLineCap="ROUND" strokeLineJoin="ROUND" fill="TRANSPARENT"/></graphic></Button>
+    <Region VBox.vgrow="ALWAYS"/>
+    <Label text="Datos ficticios" textFill="#C8E4F6" ><font><Font name="Segoe UI" size="12"/></font></Label>
+    <Button fx:id="salir" text="Cerrar sesión" maxWidth="Infinity" minHeight="42" alignment="CENTER_LEFT" graphicTextGap="12" textFill="WHITE"><font><Font name="Segoe UI Bold" size="14"/></font><graphic><SVGPath content="M9 4 H3 V17 H9 M8 10.5 H17 M13 7 L17 10.5 L13 14" stroke="#C8E4F6" strokeWidth="1.6" strokeLineCap="ROUND" strokeLineJoin="ROUND" fill="TRANSPARENT"/></graphic></Button>
+  </VBox></left>
+  <center><StackPane fx:id="contenido" alignment="TOP_LEFT"/></center>
+</BorderPane>

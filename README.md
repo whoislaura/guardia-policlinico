@@ -49,7 +49,13 @@ El servicio recupera la espera al iniciar y reconstruye la cola desde PostgreSQL
 | [`ControladorGuardia`](src/ControladorGuardia.java) | Recibe entradas de texto, invoca el servicio y devuelve mensajes de resultado o error en español. |
 | [`OperacionConfirmadaException`](src/OperacionConfirmadaException.java) | Distingue una operación guardada cuyo resultado no pudo recargarse en la cola local. |
 
-## Configuración y uso
+## Vista previa JavaFX
+
+Ejecuta `mvn javafx:run` desde la raíz, también desde la terminal de IntelliJ. Usa `enfermeria`, `medico` o `direccion` como usuario y `demo` como clave. Para precargar una ficha de ejemplo en el registro, busca el carné `00000000015`.
+
+La vista previa usa datos ficticios en memoria para revisar las pantallas y la navegación. Las vistas están en `vistas/` y el punto de entrada es `GuardiaFxPreview`. Esta etapa precede a la integración de JavaFX con los servicios y PostgreSQL.
+
+## Configuración y uso del núcleo
 
 Abre en IntelliJ IDEA la carpeta que contiene `pom.xml`, importa el proyecto como Maven y selecciona un JDK 17 o superior. Desde esa misma carpeta, ejecuta `mvn package` para compilar, probar y empaquetar el núcleo Java. El proyecto se utiliza mediante sus clases, ya que todavía no tiene una aplicación interactiva.
 

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.shape.SVGPath?>
+<?import javafx.scene.text.Font?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" spacing="15">
+  <padding><Insets top="24" right="24" bottom="24" left="24"/></padding>
+  <Label text="Reportes de guardia" textFill="#16324D" ><font><Font name="Segoe UI Bold" size="28"/></font></Label>
+  <HBox spacing="15" alignment="BOTTOM_LEFT"><VBox spacing="5" HBox.hgrow="ALWAYS"><Label text="Guardia desde las 07:00" textFill="#16324D" ><font><Font name="Segoe UI Bold" size="13"/></font></Label><DatePicker fx:id="fecha" maxWidth="Infinity" accessibleText="Guardia desde las 07:00" /></VBox><VBox spacing="5" HBox.hgrow="ALWAYS"><Label text="Reporte" textFill="#16324D" ><font><Font name="Segoe UI Bold" size="13"/></font></Label><ChoiceBox fx:id="tipo" maxWidth="Infinity" accessibleText="Reporte" /></VBox><Button fx:id="consultar" text="Consultar" minHeight="36" ><font><Font name="Segoe UI Bold" size="14"/></font></Button></HBox>
+  <Label text="" textFill="#486581" fx:id="periodo"><font><Font name="Segoe UI" size="14"/></font></Label>
+  <TableView fx:id="tabla" VBox.vgrow="ALWAYS" accessibleText="Resultados del reporte"/>
+</VBox>
