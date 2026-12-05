@@ -1,0 +1,139 @@
+package cu.policlinico.servicio;
+
+import cu.policlinico.datos.LlegadaDAO;
+import cu.policlinico.datos.LlegadaJdbcDAO;
+import cu.policlinico.datos.ReporteGuardia;
+import cu.policlinico.datos.UsuarioJdbcDAO;
+import cu.policlinico.interfaz.ControladorGuardia;
+import cu.policlinico.modelo.EstadoLlegada;
+import cu.policlinico.modelo.Llegada;
+import cu.policlinico.modelo.NivelTriaje;
+import cu.policlinico.modelo.Paciente;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.postgresql.ds.PGSimpleDataSource;
+import java.nio.file.*;
+import java.sql.*;
+import java.time.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+@EnabledIfEnvironmentVariable(named="PG_TEST_URL",matches=".+")
+class PostgreSQLIntegracionTest {
+    @Test void scriptsRestriccionesYFlujoPersistente() throws Exception {
+        PGSimpleDataSource ds=new PGSimpleDataSource();
+        ds.setURL(System.getenv("PG_TEST_URL"));
+        String schema="is2_"+Long.toUnsignedString(System.nanoTime());
+        try(Connection c=ds.getConnection();Statement st=c.createStatement()){st.execute("CREATE SCHEMA "+schema);}
+        ds.setCurrentSchema(schema);
+        try {
+            try(Connection c=ds.getConnection();Statement st=c.createStatement()) {
+                st.execute(Files.readString(Path.of("db/01_creacion.sql")));
+                st.execute(Files.readString(Path.of("db/02_datos_ejemplo.sql")));
+                st.execute(Files.readString(Path.of("db/03_consultas.sql")));
+                assertThrows(SQLException.class,()->st.execute("UPDATE llegada SET nivel_triaje='VERDE' WHERE nivel_triaje='ROJO'"));
+            }
+            LlegadaJdbcDAO dao=new LlegadaJdbcDAO(ds);
+            assertEquals(4,dao.cargarEnEspera().length);
+            LocalDateTime ahora=LocalDateTime.of(2026,11,23,8,30);
+            Llegada primera=dao.llamarSiguiente("M01",ahora);
+            assertEquals("00000000002",primera.paciente().ci());
+            assertEquals(EstadoLlegada.EN_ATENCION,primera.estado());
+            Llegada nueva=dao.registrarLlegada(primera.paciente(),"Nueva consulta",NivelTriaje.VERDE,false,ahora.plusMinutes(1));
+            assertThrows(SQLException.class,()->dao.registrarLlegada(primera.paciente(),"Duplicada",NivelTriaje.VERDE,false,ahora.plusMinutes(2)));
+            dao.reclasificarPersistida(nueva.numero(),NivelTriaje.VERDE,NivelTriaje.ROJO,"Empeora",ahora.plusMinutes(3));
+            assertThrows(IllegalStateException.class, () -> dao.llamarSiguiente("M01", ahora.plusMinutes(4)));
+            assertArrayEquals(new Llegada[]{primera}, dao.cargarAtencionesAbiertas("M01"));
+            assertThrows(IllegalArgumentException.class,()->dao.finalizarAtencion(primera.numero(),"M01",1,"Tratamiento","REMISION",null,ahora.plusMinutes(5)));
+            dao.finalizarAtencion(primera.numero(),"M01",1,"Tratamiento","ALTA",null,ahora.plusMinutes(5));
+            assertEquals(nueva.numero(),dao.llamarSiguiente("M01",ahora.plusMinutes(6)).numero());
+            String hash=ServicioAutenticacion.generarHash("ClavePrueba".toCharArray());
+            try(Connection c=ds.getConnection();PreparedStatement st=c.prepareStatement(
+                    "INSERT INTO usuario(nombre_usuario,hash_contrasena,rol,activo) VALUES ('enfermera',?,'ENFERMERA',true)")) {
+                st.setString(1,hash);st.executeUpdate();
+            }
+            var sesion=new ServicioAutenticacion(new UsuarioJdbcDAO(ds)).autenticar("enfermera","ClavePrueba".toCharArray());
+            var servicio=new ServicioGuardia(dao,sesion,Clock.fixed(ahora.plusMinutes(6).toInstant(ZoneOffset.UTC),ZoneOffset.UTC));
+            String resultado=new ControladorGuardia(servicio).reclasificar("00000000003","ROJO","Empeora");
+            assertFalse(resultado.startsWith("Error"),resultado);
+            assertEquals(NivelTriaje.ROJO,java.util.Arrays.stream(dao.cargarEnEspera()).filter(l->l.paciente().ci().equals("00000000003")).findFirst().orElseThrow().nivel());
+            // Forzar fallo del historial después del UPDATE para comprobar atomicidad.
+            try(Connection c=ds.getConnection();Statement st=c.createStatement()) {
+                st.execute("CREATE FUNCTION fallo_historial() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Fallo de prueba'; END $$");
+                st.execute("CREATE TRIGGER fallo_historial BEFORE INSERT ON reclasificacion FOR EACH ROW EXECUTE FUNCTION fallo_historial()");
+            }
+            Llegada verde=java.util.Arrays.stream(dao.cargarEnEspera()).filter(l->l.nivel()==NivelTriaje.VERDE).findFirst().orElseThrow();
+            assertThrows(SQLException.class,()->dao.reclasificarPersistida(verde.numero(),NivelTriaje.VERDE,NivelTriaje.ROJO,"Empeora",ahora.plusMinutes(6)));
+            Llegada persistida=java.util.Arrays.stream(dao.cargarEnEspera()).filter(l->l.numero()==verde.numero()).findFirst().orElseThrow();
+            assertEquals(NivelTriaje.VERDE,persistida.nivel());
+        } finally {
+            try(Connection c=ds.getConnection();Statement st=c.createStatement()){st.execute("DROP SCHEMA "+schema+" CASCADE");}
+        }
+    }
+
+    @Test void operacionesGraficasPersistenYRespetanElRol() throws Exception {
+        PGSimpleDataSource ds = new PGSimpleDataSource();
+        ds.setURL(System.getenv("PG_TEST_URL"));
+        String schema = "fx_" + Long.toUnsignedString(System.nanoTime());
+        try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
+            st.execute("CREATE SCHEMA " + schema);
+        }
+        ds.setCurrentSchema(schema);
+        try {
+            try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
+                st.execute(Files.readString(Path.of("db/01_creacion.sql")));
+                st.execute(Files.readString(Path.of("db/02_datos_ejemplo.sql")));
+                st.execute("INSERT INTO medico VALUES ('M02','Otro médico','Medicina general','RP002')");
+            }
+            LlegadaDAO dao = new LlegadaJdbcDAO(ds);
+            LocalDate dia = LocalDate.of(2026, 11, 23);
+            Clock reloj = Clock.fixed(dia.atTime(9, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+            ServicioGuardia enfermeria = new ServicioGuardia(dao, new Sesion("triaje", "ENFERMERA", null), reloj);
+            ServicioGuardia medico = new ServicioGuardia(dao, new Sesion("medico", "MEDICO", "M01"), reloj);
+            ServicioGuardia otroMedico = new ServicioGuardia(dao, new Sesion("otro", "MEDICO", "M02"), reloj);
+            ServicioGuardia direccion = new ServicioGuardia(dao, new Sesion("director", "DIRECTOR", null), reloj);
+            assertNotNull(enfermeria.buscarPaciente("00000000005"), "Puede precargar una ficha ya atendida");
+            assertNull(enfermeria.buscarPaciente("00000001000"));
+            assertThrows(SecurityException.class, () -> direccion.buscarPaciente("00000000005"));
+            assertThrows(SecurityException.class, () -> enfermeria.consultarReporte(ReporteGuardia.NIVEL, dia));
+            assertThrows(SecurityException.class, direccion::consultarAtencionesAbiertas);
+
+            Llegada primera = medico.llamarSiguiente();
+            Llegada segunda = otroMedico.llamarSiguiente();
+            assertArrayEquals(new Llegada[]{primera}, medico.consultarAtencionesAbiertas());
+            assertArrayEquals(new Llegada[]{segunda}, otroMedico.consultarAtencionesAbiertas());
+            assertThrows(IllegalStateException.class, medico::llamarSiguiente);
+            assertThrows(IllegalStateException.class, () ->
+                    otroMedico.finalizarAtencion(primera.numero(), "Diagnóstico que debe revertirse", "Tratamiento", "ALTA", null));
+            assertFalse(java.util.Arrays.asList(medico.consultarDiagnosticos()).contains("Diagnóstico que debe revertirse"));
+            medico.finalizarAtencion(primera.numero(), "Cefalea de prueba", "Tratamiento", "ALTA", null);
+            otroMedico.finalizarAtencion(segunda.numero(), "Cefalea de prueba", "Tratamiento", "ALTA", null);
+            assertEquals(1, java.util.Arrays.stream(medico.consultarDiagnosticos()).filter("Cefalea de prueba"::equals).count());
+            assertEquals(0, medico.consultarAtencionesAbiertas().length);
+
+            for (ReporteGuardia reporte : ReporteGuardia.values()) {
+                String[][] filas = direccion.consultarReporte(reporte, dia);
+                assertTrue(filas.length > 0, reporte.toString());
+                for (String[] fila : filas) assertEquals(reporte.columnas().length, fila.length);
+            }
+            assertTrue(java.util.Arrays.stream(direccion.consultarReporte(ReporteGuardia.DIAGNOSTICO, dia))
+                    .anyMatch(fila -> fila[0].equals("Cefalea de prueba") && fila[1].equals("2")));
+            assertEquals(0, direccion.consultarReporte(ReporteGuardia.DIAGNOSTICO, dia.plusDays(1)).length);
+            for (String[] fila : direccion.consultarReporte(ReporteGuardia.NIVEL, dia.plusDays(1))) {
+                assertEquals("0", fila[1]);
+            }
+            LocalDate corte = dia.plusDays(3);
+            Paciente antes = new Paciente("00000000021", "Antes del corte", dia.minusYears(35), "F", "Casa", "555");
+            Paciente despues = new Paciente("00000000022", "Justo en el corte", dia.minusYears(35), "F", "Casa", "555");
+            dao.registrarLlegada(antes, "Prueba", NivelTriaje.VERDE, false, corte.atTime(6, 59, 59));
+            dao.registrarLlegada(despues, "Prueba", NivelTriaje.AMARILLO, false, corte.atTime(7, 0));
+            assertArrayEquals(new String[]{"Verde", "1"}, direccion.consultarReporte(ReporteGuardia.NIVEL, corte.minusDays(1))[2]);
+            assertArrayEquals(new String[]{"Amarillo", "1"}, direccion.consultarReporte(ReporteGuardia.NIVEL, corte)[1]);
+        } finally {
+            ds.setCurrentSchema("public");
+            try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
+                st.execute("DROP SCHEMA " + schema + " CASCADE");
+            }
+        }
+    }
+}

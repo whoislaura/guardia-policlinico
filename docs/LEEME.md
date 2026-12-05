@@ -1,0 +1,9 @@
+# Entrega de Ingeniería de Software II
+
+1. Abra [Guardia_IS2.eap](../ea/Guardia_IS2.eap) en Enterprise Architect. En **Ingeniería de Software II** están los casos de uso, dominio, estados, diseño de reclasificación, tablas físicas y ocho consultas. Use **Secuencia implementada - reclasificación**; la secuencia anterior se conserva identificada como borrador. El DER está en **ERD View**. Las tablas físicas se representan mediante clases con estereotipo `table`: los scripts SQL contienen las restricciones ejecutables.
+2. Lea [los cinco documentos de la entrega](../README.md#documentación) y el [análisis completo](analisis_is2.md): requisitos, glosario, criterios, casos de uso y pruebas; las últimas secciones registran la evolución de la implementación.
+3. En PostgreSQL, ejecute [01_creacion.sql](../db/01_creacion.sql) y [02_datos_ejemplo.sql](../db/02_datos_ejemplo.sql), en ese orden. Puede ejecutar [03_consultas.sql](../db/03_consultas.sql) para revisar las consultas con la fecha de ejemplo. En JavaFX, Dirección selecciona la fecha de guardia.
+4. El proyecto Maven está en la raíz del espacio de trabajo: `pom.xml`, `src/main/java` (clases por paquete), `src/main/resources` (vistas) y `src/test/java` (pruebas). El [README.md](../README.md) de la raíz explica cómo abrirlo en IntelliJ, configurar la conexión y ejecutar las pruebas.
+5. [VERIFICACION_POSTGRESQL.md](VERIFICACION_POSTGRESQL.md) describe las pruebas unitarias, de integración y el recorrido de las pantallas con PostgreSQL temporal.
+
+Ejecute `mvn javafx:run` desde la raíz con las variables `PG_URL`, `PG_USUARIO` y `PG_CLAVE`. La cola recupera también las llegadas pendientes de guardias anteriores y conserva su hora original. No se han comprobado cargas concurrentes intensivas ni interrupciones de red durante la confirmación de una transacción.

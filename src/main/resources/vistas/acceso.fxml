@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.shape.SVGPath?>
+<?import javafx.scene.text.Font?>
+<StackPane xmlns:fx="http://javafx.com/fxml/1" fx:id="fondo" prefWidth="1140" prefHeight="760">
+  <VBox fx:id="tarjeta" alignment="CENTER_LEFT" spacing="16" maxWidth="410" maxHeight="460">
+    <padding><Insets top="32" right="32" bottom="32" left="32"/></padding>
+    <HBox alignment="CENTER_LEFT" spacing="12"><SVGPath content="M2 9 H7 V4 H13 V9 H18 V15 H13 V20 H7 V15 H2 Z" stroke="#176B9A" strokeWidth="1.6" strokeLineCap="ROUND" strokeLineJoin="ROUND" fill="TRANSPARENT"/><Label text="Guardia del policlínico" textFill="#16324D" ><font><Font name="Segoe UI Bold" size="24"/></font></Label></HBox>
+    <Label text="Iniciar sesión" textFill="#16324D" ><font><Font name="Segoe UI Bold" size="18"/></font></Label>
+    <VBox spacing="5" HBox.hgrow="ALWAYS"><Label text="Usuario" textFill="#16324D" ><font><Font name="Segoe UI Bold" size="13"/></font></Label><TextField fx:id="usuario" maxWidth="Infinity" accessibleText="Usuario" promptText="Nombre de usuario"/></VBox>
+    <VBox spacing="5" HBox.hgrow="ALWAYS"><Label text="Contraseña" textFill="#16324D" ><font><Font name="Segoe UI Bold" size="13"/></font></Label><PasswordField fx:id="clave" maxWidth="Infinity" accessibleText="Contraseña" promptText="Contraseña"/></VBox>
+    <Button fx:id="entrar" text="Entrar" minHeight="36" defaultButton="true" maxWidth="Infinity"><font><Font name="Segoe UI Bold" size="14"/></font></Button>
+    <Label text="" textFill="#9C2E38" fx:id="aviso" wrapText="true"><font><Font name="Segoe UI" size="13"/></font></Label>
+    <Separator/>
+    <Label text="Usa tu cuenta del policlínico para entrar." textFill="#486581" wrapText="true"><font><Font name="Segoe UI" size="12"/></font></Label>
+  </VBox>
+</StackPane>

@@ -1,0 +1,40 @@
+# 3. Diseño de la base de datos
+
+PostgreSQL conserva las llegadas, sus reclasificaciones, las atenciones y las cuentas. El servicio recupera la cola leyendo las llegadas en estado `EN_ESPERA`.
+
+1. [01_creacion.sql](../db/01_creacion.sql) crea las tablas, los catálogos, los índices y los disparadores.
+2. [02_datos_ejemplo.sql](../db/02_datos_ejemplo.sql) registra la guardia de ejemplo, cuatro llegadas en espera y dos atenciones finalizadas para los reportes.
+3. [03_consultas.sql](../db/03_consultas.sql) contiene ocho consultas de estadísticas y de alertas. La consulta de alertas revisa la espera de todas las guardias. JavaFX ofrece siete reportes por guardia, con la fecha que el usuario selecciona.
+
+## Diagrama entidad-relación
+
+![Modelo conceptual del cuerpo de guardia](diagramas/4_entidad_relacion.png)
+
+Cada paciente puede tener varias llegadas. Cada llegada pertenece a una guardia, puede registrar varias reclasificaciones y puede dar lugar a una atención. Cada atención pertenece a un médico. Una cuenta de rol médico está vinculada a un único médico y ese vínculo es exclusivo.
+
+## Modelo relacional en tercera forma normal
+
+| Tabla | Clave primaria | Claves foráneas |
+| --- | --- | --- |
+| `paciente` | `ci` | — |
+| `medico` | `codigo` | — |
+| `guardia` | `inicio` | — |
+| `usuario` | `id_usuario` | `codigo_medico → medico`, opcional y único |
+| `nivel_triaje` | `codigo` | — |
+| `estado_llegada` | `codigo` | — |
+| `diagnostico` | `id_diagnostico` | — |
+| `destino_paciente` | `codigo` | — |
+| `llegada` | `id_llegada` | `ci → paciente`, `nivel_triaje → nivel_triaje`, `estado → estado_llegada`, `inicio_guardia → guardia` |
+| `reclasificacion` | `id_reclasificacion` | `id_llegada → llegada`, `nivel_anterior → nivel_triaje`, `nivel_nuevo → nivel_triaje` |
+| `atencion` | `id_atencion` | `id_llegada → llegada` único, `codigo_medico → medico`, `id_diagnostico → diagnostico`, `destino → destino_paciente` |
+
+Los atributos son atómicos y las claves primarias son simples. Los datos del paciente y del médico se consultan por sus claves foráneas. Los catálogos conservan las descripciones de nivel, estado, diagnóstico y destino. La edad, la espera y la posición en la cola se calculan a partir de los datos registrados. El fin de guardia se materializa y un `CHECK` garantiza que sea exactamente un día después del inicio.
+
+## Modelo físico y restricciones
+
+![Modelo físico de las 11 tablas de PostgreSQL](diagramas/5_modelo_fisico.png)
+
+- Cada guardia comienza a las 07:00. La hora de llegada debe pertenecer a esa guardia. Los pacientes pendientes conservan su guardia de origen.
+- Un índice único parcial admite como máximo una llegada en espera por paciente. Una llegada en atención permite registrar otra en espera.
+- Las restricciones y los disparadores validan la subida de prioridad, la coherencia entre llegada y atención y el cierre con diagnóstico, tratamiento y destino. La remisión exige diagnóstico presuntivo.
+- JDBC usa transacciones y un bloqueo común al registrar, reclasificar, llamar y cerrar. Antes de llamar, comprueba que el médico no tenga una atención abierta y selecciona la llegada con mayor prioridad dentro de la transacción.

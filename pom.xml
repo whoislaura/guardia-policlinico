@@ -22,20 +22,12 @@
     </dependency>
   </dependencies>
   <build>
-    <sourceDirectory>src</sourceDirectory>
-    <testSourceDirectory>test</testSourceDirectory>
-    <resources>
-      <resource>
-        <directory>vistas</directory>
-        <targetPath>vistas</targetPath>
-      </resource>
-    </resources>
     <plugins>
       <plugin>
         <groupId>org.openjfx</groupId>
         <artifactId>javafx-maven-plugin</artifactId>
         <version>0.0.8</version>
-        <configuration><mainClass>GuardiaFxPreview</mainClass></configuration>
+        <configuration><mainClass>cu.policlinico.interfaz.GuardiaFx</mainClass></configuration>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
