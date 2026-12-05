@@ -25,8 +25,6 @@ El servicio recupera la espera al iniciar y reconstruye la cola desde PostgreSQL
 - JavaFX **17.0.6** con vistas FXML, sin CSS propio ni hilos creados por la aplicación. La sala muestra colores, símbolos de preferencia, tiempos y desplazamiento al reclasificar. Los tiempos se actualizan localmente y el botón **Actualizar** recupera los cambios de otros puestos.
 - Las consultas JDBC son secuenciales y tienen tiempos límite. La ventana puede quedar ocupada mientras responde PostgreSQL.
 
-[Enunciado del ejercicio](docs/Equipo_08_Atencion_con_prioridad_en_el_cuerpo_de_guardia_de_un_policli.md) · [Plan de desarrollo](docs/analisis_y_plan_proyecto_policlinico.pdf)
-
 ## Clases del proyecto
 
 | Clase o tipo | Responsabilidad |
@@ -97,7 +95,7 @@ El ejemplo usa `PGSimpleDataSource` de `org.postgresql.ds`, `Clock` y `ZoneId` d
 4. [Casos de prueba](docs/4_casos_de_prueba.md)
 5. [Proyecto de Enterprise Architect](docs/5_enterprise_architect.md)
 
-Los [diagramas en PNG](docs/diagramas/) se exportan desde el [modelo editable](ea/Guardia_IS2.eap). El [análisis completo](docs/analisis_is2.md) reúne los requisitos, el diseño y la evolución del proyecto.
+Los [diagramas en PNG](docs/diagramas/) se exportan desde el [modelo editable](ea/Guardia_IS2.eap).
 
 ## Pruebas
 
@@ -109,7 +107,7 @@ mvn test
 
 Las pruebas unitarias cubren lista y cola vacías, un elemento, inserción, extracción, prioridad, reclasificación, validaciones, permisos y errores de persistencia. Para ejecutar también `PostgreSQLIntegracionTest`, define `PG_TEST_URL` con una URL JDBC hacia una base de prueba cuya cuenta pueda crear esquemas. La prueba crea y elimina su propio esquema y usa datos sintéticos. Maven deja los resultados en `target/surefire-reports/`.
 
-[Evidencia de verificación con PostgreSQL y JavaFX](docs/VERIFICACION_POSTGRESQL.md).
+[Escenarios y resultados de verificación](docs/4_casos_de_prueba.md).
 
 ## Equipo
 

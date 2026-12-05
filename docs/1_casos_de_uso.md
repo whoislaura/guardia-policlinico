@@ -34,5 +34,3 @@ La enfermera inicia sesión y consulta la espera sincronizada. La llegada debe s
 | Cambio simultáneo antes de confirmar | Informa el conflicto e intenta recuperar la espera persistida. |
 | Falla la escritura del historial | Revierte la transacción y muestra el error. |
 | La escritura se confirma y falla la recarga | Informa que el cambio quedó guardado y pide actualizar la espera antes de continuar. |
-
-Las descripciones ampliadas de los demás casos están en el [análisis del proyecto](analisis_is2.md#9-modelo-de-casos-de-uso).
