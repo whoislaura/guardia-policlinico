@@ -1,62 +1,86 @@
 # Atención con prioridad en el cuerpo de guardia de un policlínico
 
-Proyecto de curso del **Equipo 08**, ejercicio 31. Organiza la atención de pacientes que llegan sin cita, mantiene una cola de espera por prioridad y deja constancia de cada llegada, reclasificación y atención en PostgreSQL. Los datos registrados permiten consultar estadísticas de la guardia.
+Aplicación de escritorio en **JavaFX** para organizar la atención de pacientes que llegan sin cita. El sistema mantiene una **cola de prioridad propia** y conserva las llegadas, las reclasificaciones y las atenciones en **PostgreSQL** mediante JDBC.
 
-## Funcionamiento
+Proyecto de curso del **Equipo 08**, ejercicio 31 de Ingeniería de Software II.
 
-1. La enfermera de triaje inicia sesión, registra al paciente y su llegada e indica el motivo de consulta, el nivel y si es una paciente embarazada. La llegada entra en estado **En espera**.
-2. La cola ordena por nivel (**rojo → amarillo → verde**). Dentro del mismo nivel, tienen preferencia las embarazadas y las personas mayores de 75 años cumplidos al llegar. Si la preferencia es la misma, se atiende primero a quien llegó antes. El número de llegada resuelve empates exactos de fecha y hora.
-3. Mientras una llegada está en espera, la enfermera puede reclasificarla a un nivel de mayor prioridad. Se registra el motivo y se mantiene la fecha y la hora originales.
-4. El médico llama al siguiente paciente cuando no tiene atenciones abiertas. Dentro de la misma transacción, PostgreSQL comprueba esa condición, selecciona la llegada de mayor prioridad, guarda el inicio y cambia el estado a **En atención**.
-5. El médico finaliza la atención con diagnóstico, tratamiento y destino. Los destinos son alta, remisión al hospital e ingreso en observación. La remisión exige un diagnóstico presuntivo. La llegada pasa a **Atendido**.
-6. La sala muestra alertas para pacientes amarillos con **más de 30 minutos** de espera y verdes con **más de 2 horas**. El cálculo usa la hora original de llegada. Dirección puede consultar siete reportes en tablas por guardia.
+## Contenido
 
-Una persona puede tener una sola llegada **En espera**. Puede registrar una nueva si la anterior está **En atención**. Cada guardia empieza a las **07:00** y termina a las **07:00** del día siguiente. Una llegada exactamente a las 07:00 se asigna a la nueva guardia. Los pendientes siguen en la cola y conservan su hora y guardia de origen.
+1. [Sobre el proyecto](#1-sobre-el-proyecto)
+2. [Funcionalidades](#2-funcionalidades)
+3. [Cómo comenzar](#3-cómo-comenzar)
+4. [Uso de la aplicación](#4-uso-de-la-aplicación)
+5. [Estructura del proyecto y capas](#5-estructura-del-proyecto-y-capas)
+6. [Estructuras de datos](#6-estructuras-de-datos)
+7. [Ingeniería de software y diagramas](#7-ingeniería-de-software-y-diagramas)
+8. [Base de datos](#8-base-de-datos)
+9. [Pruebas](#9-pruebas)
+10. [Ayuda](#10-ayuda)
+11. [Integrantes del equipo](#11-integrantes-del-equipo)
 
-El servicio recupera la espera al iniciar y reconstruye la cola desde PostgreSQL después de confirmar los cambios. Si un cambio se guarda pero falla la recarga de la espera, el controlador informa que la operación se confirmó y el servicio exige actualizar la cola antes de continuar.
+## 1. Sobre el proyecto
 
-## Especificaciones y alcance
+### Enunciado
 
-- Java **17 o superior** y Maven **3**. El código está en `src/main/java/cu/policlinico/`, agrupado en `modelo`, `estructuras`, `datos`, `servicio` e `interfaz`. Las pruebas están en `src/test/java/`.
-- PostgreSQL con JDBC **42.7.5** y consultas parametrizadas. El esquema protege la integridad con claves, restricciones, disparadores y un índice único para impedir dos llegadas en espera del mismo paciente.
-- JUnit **5.10.2** para pruebas de la estructura de datos, el controlador, el servicio, la autenticación y la persistencia. La integración se verificó con PostgreSQL **16.4**.
-- Cola de prioridad implementada con una lista simplemente enlazada propia, basada en el material de clase `LinkedList.pdf`. Utiliza `IList<E>`, `LinkedList<E>` y `Node<E>` sin colecciones de Java para representar la espera. Insertar, buscar y reclasificar cuesta O(n). Consultar o extraer el frente y consultar el tamaño cuesta O(1).
-- Autenticación mediante PBKDF2 con HMAC-SHA-256 y sal aleatoria. Enfermería registra y reclasifica, medicina llama y finaliza atenciones y dirección consulta reportes.
-- JavaFX **17.0.6** con vistas FXML, sin CSS propio ni hilos creados por la aplicación. La sala muestra colores, símbolos de preferencia, tiempos y desplazamiento al reclasificar. Los tiempos se actualizan localmente y el botón **Actualizar** recupera los cambios de otros puestos.
-- Las consultas JDBC son secuenciales y tienen tiempos límite. La ventana puede quedar ocupada mientras responde PostgreSQL.
+El cuerpo de guardia de un policlínico necesita registrar a los pacientes sin cita, clasificarlos por prioridad, llamar al siguiente y documentar el resultado de la atención. Dirección consulta los datos de cada guardia para conocer las llegadas y las atenciones realizadas.
 
-## Clases del proyecto
+### Requisitos técnicos
 
-| Clase o tipo | Responsabilidad |
+- Aplicación de escritorio en español con Java 17 o superior y JavaFX.
+- Cola de prioridad sobre una lista enlazada propia, con nodos y referencias.
+- Persistencia en PostgreSQL mediante JDBC y consultas parametrizadas.
+- Paquetes separados para modelo, estructuras de datos, acceso a datos, servicio e interfaz.
+- Validación de entradas y contraseñas almacenadas como hashes PBKDF2 con HMAC-SHA-256 y sal aleatoria.
+
+### Problemática
+
+Las anotaciones manuales dificultan ordenar la atención cuando llegan pacientes de distinta prioridad y detectar esperas prolongadas. También complican recuperar el historial de una llegada y obtener estadísticas al cerrar la guardia.
+
+### Qué resuelve la aplicación
+
+La sala muestra el orden de atención, el tiempo de espera y las alertas. Cada reclasificación conserva su historial y la hora original de llegada. La guardia se puede consultar después por nivel de triaje, diagnóstico o destino.
+
+### Asignaturas involucradas
+
+| Área | Aporte |
 | --- | --- |
-| [`Paciente`](src/main/java/cu/policlinico/modelo/Paciente.java) | Representa al paciente, valida su carné de 11 dígitos y calcula la edad en una fecha. |
-| [`Llegada`](src/main/java/cu/policlinico/modelo/Llegada.java) | Registro inmutable de la llegada. Calcula la preferencia y valida y aplica la reclasificación. |
-| [`NivelTriaje`](src/main/java/cu/policlinico/modelo/NivelTriaje.java) | Define rojo, amarillo y verde y su orden de prioridad. |
-| [`EstadoLlegada`](src/main/java/cu/policlinico/modelo/EstadoLlegada.java) | Define los estados en espera, en atención y atendido. |
-| [`IList<E>`](src/main/java/cu/policlinico/estructuras/IList.java) | Declara las operaciones de añadir, eliminar, consultar, medir y vaciar una lista. |
-| [`Node<E>`](src/main/java/cu/policlinico/estructuras/Node.java) | Guarda un elemento y la referencia al nodo siguiente. |
-| [`LinkedList<E>`](src/main/java/cu/policlinico/estructuras/LinkedList.java) | Implementa la lista simplemente enlazada con un primer nodo y un contador de elementos. |
-| [`ColaPrioridad`](src/main/java/cu/policlinico/estructuras/ColaPrioridad.java) | Mantiene las llegadas ordenadas en una lista propia. Controla duplicados, búsqueda, extracción y reclasificación. |
-| [`LlegadaDAO`](src/main/java/cu/policlinico/datos/LlegadaDAO.java) | Define el contrato para cargar la espera y persistir las operaciones de guardia. |
-| [`LlegadaJdbcDAO`](src/main/java/cu/policlinico/datos/LlegadaJdbcDAO.java) | Implementa el contrato con PostgreSQL y coordina las escrituras e historial en transacciones. |
-| [`UsuarioCuenta`](src/main/java/cu/policlinico/datos/UsuarioCuenta.java) | Datos persistidos de una cuenta, incluido el hash, el rol y el código de médico cuando corresponde. |
-| [`UsuarioDAO`](src/main/java/cu/policlinico/datos/UsuarioDAO.java) | Define la búsqueda de una cuenta activa por nombre de usuario. |
-| [`UsuarioJdbcDAO`](src/main/java/cu/policlinico/datos/UsuarioJdbcDAO.java) | Busca en PostgreSQL las cuentas activas mediante JDBC. |
-| [`ServicioAutenticacion`](src/main/java/cu/policlinico/servicio/ServicioAutenticacion.java) | Genera y verifica hashes de contraseña y abre sesiones para cuentas válidas. |
-| [`Sesion`](src/main/java/cu/policlinico/servicio/Sesion.java) | Representa una sesión activa, comprueba el rol autorizado y permite cerrar el acceso. |
-| [`ServicioGuardia`](src/main/java/cu/policlinico/servicio/ServicioGuardia.java) | Aplica los permisos y las reglas de negocio, coordina la persistencia y recupera la cola. |
-| [`GuardiaFx`](src/main/java/cu/policlinico/interfaz/GuardiaFx.java) | Abre las vistas FXML y conecta los controles, la navegación y la animación con los servicios. |
-| [`ReporteGuardia`](src/main/java/cu/policlinico/datos/ReporteGuardia.java) | Define los siete reportes de dirección con sus columnas y consultas JDBC parametrizadas. |
-| [`ControladorGuardia`](src/main/java/cu/policlinico/interfaz/ControladorGuardia.java) | Recibe entradas de texto, invoca el servicio y devuelve mensajes de resultado o error en español. |
-| [`OperacionConfirmadaException`](src/main/java/cu/policlinico/servicio/OperacionConfirmadaException.java) | Distingue una operación guardada cuyo resultado no pudo recargarse en la cola local. |
+| Ingeniería de Software II | Requisitos, casos de uso, diseño, diagramas en Enterprise Architect y casos de prueba. |
+| Estructuras de datos | Implementación y pruebas de una cola de prioridad sobre una lista enlazada propia. |
+| Bases de datos | Diagrama entidad-relación, modelo relacional, restricciones y consultas PostgreSQL. |
 
-## Ejecutar la aplicación JavaFX
+## 2. Funcionalidades
 
-Necesitas un JDK 17 o superior, Maven, un servidor PostgreSQL y el cliente `psql` disponible en la terminal. Ejecuta los comandos desde la raíz del repositorio en la misma sesión de PowerShell.
+| Rol | Acciones |
+| --- | --- |
+| Enfermería de triaje | Buscar o registrar pacientes, registrar llegadas, consultar la espera y reclasificar a mayor prioridad. |
+| Medicina de guardia | Consultar la espera, llamar al siguiente paciente y finalizar su atención con diagnóstico, tratamiento y destino. La remisión exige diagnóstico presuntivo. |
+| Dirección | Consultar siete reportes por guardia, entre ellos llegadas por nivel y atenciones por diagnóstico y destino. |
 
-### Crear la base de demostración
+- La cola atiende primero rojo, después amarillo y luego verde. Dentro de un nivel tienen preferencia las embarazadas y las personas mayores de 75 años cumplidos al llegar. A igual preferencia, se ordena por hora y después por número de llegada.
+- La sala agrupa las llegadas por nivel, muestra colores, tiempos y símbolos de preferencia, y anima el cambio de posición al reclasificar. Una espera amarilla genera alerta al superar 30 minutos y una verde al superar dos horas.
+- Se admite una sola llegada **En espera** por paciente. El médico puede llamar cuando no tiene atenciones abiertas. El botón **Actualizar** recupera cambios de otros puestos.
+- Cada guardia abarca desde las 07:00 hasta antes de las 07:00 del día siguiente. Las llegadas pendientes conservan la guardia y la hora originales.
 
-Ajusta el servidor, el puerto y el usuario de PostgreSQL. Usa un usuario con permiso para crear la base. Carga [el esquema](db/01_creacion.sql) y [los datos de ejemplo](db/02_datos_ejemplo.sql).
+## 3. Cómo comenzar
+
+### Requisitos previos
+
+- JDK 17 o superior, Maven y PowerShell para los comandos de esta guía.
+- Un servidor PostgreSQL con el cliente `psql` disponible en la terminal. La cuenta usada para preparar la demostración debe poder crear bases de datos.
+- Enterprise Architect 13.5 para abrir el modelo editable, si deseas consultarlo.
+
+### Paso 1. Descargar el proyecto
+
+Clona el repositorio o descarga el ZIP desde GitHub. Ejecuta los pasos siguientes desde la raíz del proyecto.
+
+```powershell
+git clone https://github.com/whoislaura/guardia-policlinico.git
+cd guardia-policlinico
+```
+
+### Paso 2. Crear la base y cargar la demostración
+
+Ajusta el servidor, el puerto y el usuario de PostgreSQL si tu instalación usa otros valores. Carga [el esquema](db/01_creacion.sql) y [los datos de ejemplo](db/02_datos_ejemplo.sql) en una base nueva.
 
 ```powershell
 $pgServidor = '127.0.0.1'
@@ -70,19 +94,9 @@ psql -X @pgConexion -d policlinico_demo -v ON_ERROR_STOP=1 -f db/01_creacion.sql
 if ($LASTEXITCODE -ne 0) { throw 'No se pudieron cargar el esquema y los datos de ejemplo.' }
 ```
 
-### Cuentas de demostración
+### Ejecutar la aplicación JavaFX
 
-Al cargar los datos de ejemplo se crean estas tres cuentas. La clave es `DemoGuardia2026` para las tres. Usa estas credenciales públicas solo en la base de demostración.
-
-| Cuenta | Rol | Acceso principal |
-| --- | --- | --- |
-| `demo_enfermeria` | `ENFERMERA` | Sala de espera y registro de llegadas. |
-| `demo_medico` | `MEDICO`, vinculado a `M01` | Llamado y cierre de atenciones. |
-| `demo_direccion` | `DIRECTOR` | Reportes de guardia. |
-
-### Abrir la aplicación y hacer el recorrido
-
-En el cuadro de credenciales introduce la cuenta del servidor PostgreSQL. En la ventana JavaFX inicia sesión con una de las cuentas de demostración de la tabla.
+En la misma sesión de PowerShell, configura la conexión e inicia la aplicación con Maven. Introduce las credenciales de PostgreSQL en el cuadro de diálogo. Para entrar después en la ventana JavaFX, usa una de las [cuentas de demostración](#cuentas-de-demostración).
 
 ```powershell
 $env:PG_URL = "jdbc:postgresql://$($pgServidor):$pgPuerto/policlinico_demo"
@@ -92,13 +106,50 @@ $env:PG_CLAVE = $credencial.GetNetworkCredential().Password
 try { mvn javafx:run } finally { Remove-Item Env:PG_CLAVE }
 ```
 
-1. Inicia sesión como enfermería. En **Espera** verás cuatro llegadas. La roja encabeza la cola y la embarazada aparece antes que el otro paciente amarillo. Para probar el movimiento, selecciona la llegada #1 y reclasifícala de verde a amarillo.
-2. Cierra sesión y entra como médico. Llama al siguiente paciente y registra diagnóstico, tratamiento y destino para cerrar su atención.
-3. Cierra sesión y entra como dirección. En **Reportes**, elige el **23/11/2026** para consultar las llegadas por nivel y las atenciones por diagnóstico o destino de esa guardia.
+## 4. Uso de la aplicación
 
-## Uso del núcleo desde Java
+### Cuentas de demostración
 
-Configura el `DataSource` con una URL JDBC y las credenciales de PostgreSQL. Este ejemplo toma la configuración de las variables de entorno `PG_URL`, `PG_USUARIO` y `PG_CLAVE`. `nombreUsuario` y `contrasenaComoCharArray` representan las credenciales de la cuenta de la aplicación, que se leen en el código llamador.
+Los datos de ejemplo crean las tres cuentas. La clave es **`DemoGuardia2026`** para las tres. Estas credenciales son para la base de demostración.
+
+| Cuenta | Rol | Acceso principal |
+| --- | --- | --- |
+| `demo_enfermeria` | Enfermería | Sala de espera y registro de llegadas. |
+| `demo_medico` | Medicina, vinculada a `M01` | Llamado y cierre de atenciones. |
+| `demo_direccion` | Dirección | Reportes de guardia. |
+
+### Recorrido de ejemplo
+
+1. Entra como enfermería y abre **Sala de espera**. Verás cuatro llegadas. La roja está al frente y la embarazada va antes que el otro paciente amarillo. Para ver el desplazamiento, selecciona la llegada #1 y reclasifícala de verde a amarillo.
+2. Cierra sesión y entra como médico. Pulsa **Llamar siguiente**, registra el diagnóstico, el tratamiento y el destino, y finaliza la atención.
+3. Cierra sesión y entra como dirección. En **Reportes**, selecciona el **23/11/2026** y consulta las llegadas por nivel y las atenciones por diagnóstico o destino.
+
+## 5. Estructura del proyecto y capas
+
+```text
+├── pom.xml                          Configuración de Maven
+├── src/
+│   ├── main/
+│   │   ├── java/cu/policlinico/     Paquetes Java de la aplicación
+│   │   └── resources/vistas/        Vistas FXML y recursos visuales
+│   └── test/java/cu/policlinico/     Pruebas JUnit
+├── db/                              Esquema, datos de ejemplo y consultas
+├── docs/
+│   └── diagramas/                   Exportaciones PNG
+└── ea/                              Modelo editable de Enterprise Architect
+```
+
+| Paquete | Responsabilidad |
+| --- | --- |
+| `modelo` | Pacientes, llegadas, niveles de triaje y estados. |
+| `estructuras` | Cola de prioridad y lista enlazada propia. |
+| `datos` | Contratos DAO, operaciones JDBC y consultas de reportes. |
+| `servicio` | Autenticación, autorización, reglas de guardia y recuperación de la cola. |
+| `interfaz` | Pantallas JavaFX, navegación y adaptador de texto. La clase principal es `GuardiaFx`. |
+
+### Uso del núcleo desde Java
+
+Este ejemplo usa los mismos parámetros de conexión de la aplicación. El llamador obtiene `nombreUsuario` y `contrasenaComoCharArray` de la cuenta de aplicación.
 
 ```java
 PGSimpleDataSource ds = new PGSimpleDataSource();
@@ -115,31 +166,76 @@ try (Sesion sesion = acceso.autenticar(nombreUsuario, contrasenaComoCharArray)) 
 }
 ```
 
-El ejemplo usa `PGSimpleDataSource` de `org.postgresql.ds`, `Clock` y `ZoneId` de `java.time`, `LlegadaJdbcDAO` y `UsuarioJdbcDAO` de `cu.policlinico.datos`, `ServicioAutenticacion`, `ServicioGuardia` y `Sesion` de `cu.policlinico.servicio`, y `ControladorGuardia` de `cu.policlinico.interfaz`. Para los reportes, ejecuta [las ocho consultas SQL](db/03_consultas.sql). Las consultas por guardia traen una fecha de ejemplo que puedes sustituir por el inicio del turno que quieras consultar.
+`PGSimpleDataSource` pertenece a `org.postgresql.ds`, `Clock` y `ZoneId` a `java.time`, y las demás clases a los paquetes `datos`, `servicio` e `interfaz` de `cu.policlinico`.
 
-## Documentación
+## 6. Estructuras de datos
 
-1. [Casos de uso](docs/1_casos_de_uso.md)
-2. [Diseño de la reclasificación](docs/2_diseno.md)
+`ColaPrioridad` ordena las llegadas sobre una lista simplemente enlazada propia. `IList<E>` define sus operaciones, `LinkedList<E>` conserva el primer nodo y el tamaño, y cada `Node<E>` guarda un elemento y la referencia al siguiente.
+
+| Operación | Cómo funciona | Costo |
+| --- | --- | --- |
+| Insertar | Comprueba duplicados y recorre la lista hasta la posición que corresponde. | O(n) |
+| Buscar por carné | Recorre los nodos hasta encontrar la llegada. | O(n) |
+| Reclasificar | Valida el aumento de prioridad y reinserta la llegada en su nueva posición local. | O(n) |
+| Consultar o extraer el frente | Lee o retira el primer nodo. | O(1) |
+| Consultar tamaño o si está vacía | Usa el contador de elementos. | O(1) |
+
+El llamado desde la aplicación selecciona al paciente dentro de una transacción PostgreSQL. El servicio reconstruye la cola local después de confirmar los cambios.
+
+## 7. Ingeniería de software y diagramas
+
+El diseño desarrolla la **reclasificación de una llegada** a través de las capas de la aplicación. El [modelo editable](ea/Guardia_IS2.eap) incluye también el dominio y los estados de llegada.
+
+### Documentación
+
+1. [Casos de uso y requisitos](docs/1_casos_de_uso.md)
+2. [Diseño de la reclasificación y operaciones de la cola](docs/2_diseno.md)
 3. [Diseño de la base de datos](docs/3_base_de_datos.md)
 4. [Casos de prueba](docs/4_casos_de_prueba.md)
-5. [Proyecto de Enterprise Architect](docs/5_enterprise_architect.md)
+5. [Guía del modelo en Enterprise Architect](docs/5_enterprise_architect.md)
 
-Los [diagramas en PNG](docs/diagramas/) se exportan desde el [modelo editable](ea/Guardia_IS2.eap).
+| Diagrama | Imagen |
+| --- | --- |
+| Casos de uso del sistema | [Casos de uso](docs/diagramas/1_casos_de_uso.png) |
+| Clases de diseño | [Clases](docs/diagramas/2_clases.png) |
+| Secuencia de reclasificación | [Reclasificación](docs/diagramas/3_secuencia.png) |
+| Entidad-relación | [Modelo conceptual](docs/diagramas/4_entidad_relacion.png) |
+| Modelo físico de PostgreSQL | [Modelo físico](docs/diagramas/5_modelo_fisico.png) |
+| Secuencia para insertar una llegada | [Inserción](docs/diagramas/6_secuencia_insertar.png) |
+| Secuencia para consultar y extraer el frente | [Consulta y extracción](docs/diagramas/7_secuencia_frente_extraer.png) |
 
-## Pruebas
+![Diagrama de casos de uso del cuerpo de guardia](docs/diagramas/1_casos_de_uso.png)
 
-Desde la raíz, ejecuta:
+## 8. Base de datos
+
+El modelo relacional de PostgreSQL tiene 11 tablas para pacientes, médicos, guardias, usuarios, llegadas, reclasificaciones, atenciones y catálogos. Las claves foráneas vinculan cada visita con el paciente y la guardia correspondientes. Las restricciones y los disparadores verifican la coherencia entre la llegada y la atención. Un índice único parcial impide que el mismo paciente tenga dos llegadas en espera.
+
+| Script | Contenido |
+| --- | --- |
+| [01_creacion.sql](db/01_creacion.sql) | Tablas, catálogos, restricciones, índice y disparadores. |
+| [02_datos_ejemplo.sql](db/02_datos_ejemplo.sql) | Guardia de muestra, llegadas, atenciones y cuentas demo con sus hashes. |
+| [03_consultas.sql](db/03_consultas.sql) | Ocho consultas de estadísticas y de alertas. |
+
+## 9. Pruebas
+
+Desde la raíz del repositorio, ejecuta:
 
 ```powershell
 mvn test
 ```
 
-Las pruebas unitarias cubren lista y cola vacías, un elemento, inserción, extracción, prioridad, reclasificación, validaciones, permisos y errores de persistencia. Para ejecutar las tres pruebas de `PostgreSQLIntegracionTest`, define `PG_TEST_URL` con una URL JDBC hacia una base de prueba cuya cuenta pueda crear esquemas. La prueba crea y elimina su propio esquema y usa datos sintéticos. Maven deja los resultados en `target/surefire-reports/`.
+Para incluir las tres pruebas de integración, define `PG_TEST_URL` con una URL JDBC a una base de prueba y una cuenta con permiso para crear y eliminar esquemas. Maven guarda los resultados en `target/surefire-reports/`.
 
-[Escenarios y resultados de verificación](docs/4_casos_de_prueba.md).
+JUnit cubre la lista y la cola vacías y con un solo elemento, el orden de prioridad, los límites de alerta, la autenticación, la persistencia y el llamado simultáneo. En la última verificación registrada pasaron **52 de 52 pruebas** con PostgreSQL 16.4. [Escenarios y resultados](docs/4_casos_de_prueba.md)
 
-## Equipo
+## 10. Ayuda
+
+- **Falla la conexión.** Comprueba que PostgreSQL esté en marcha y que el host, el puerto y la base de `PG_URL` coincidan con tu instalación. Usa la cuenta del servidor PostgreSQL en `PG_USUARIO` y `PG_CLAVE`.
+- **JavaFX muestra «Usuario o contraseña incorrectos».** Usa una cuenta de demostración con su clave y comprueba que `02_datos_ejemplo.sql` se ejecutó correctamente en la misma base a la que apunta `PG_URL`.
+- **El reporte de ejemplo está vacío.** Selecciona el **23/11/2026**, que es la fecha de la guardia precargada.
+- **La terminal no encuentra `psql`.** Comprueba que tengas instalado el cliente y que su directorio esté disponible en la variable `PATH`.
+
+## 11. Integrantes del equipo
 
 **Equipo 08** · Ingeniería Informática
 
