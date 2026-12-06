@@ -52,19 +52,84 @@ El servicio recupera la espera al iniciar y reconstruye la cola desde PostgreSQL
 
 ## Ejecutar la aplicación JavaFX
 
-Crea una base PostgreSQL de prueba y ejecuta [el esquema](db/01_creacion.sql) y, si necesitas datos sintéticos, [los datos de ejemplo](db/02_datos_ejemplo.sql). Crea una cuenta activa de aplicación en `usuario` con un nombre, un rol y el hash generado con `ServicioAutenticacion.generarHash(char[])`. Para `MEDICO`, vincula la cuenta con un código de la tabla `medico`. La muestra incluye el médico `M01` y no crea cuentas de aplicación.
+Necesitas un JDK 17 o superior, Maven, un servidor PostgreSQL y el cliente `psql` disponible en la terminal. Ejecuta los comandos desde la raíz del repositorio en la misma sesión de PowerShell.
 
-Abre el proyecto Maven en IntelliJ con un JDK 17 o superior. Desde la raíz, configura la cuenta de conexión de PostgreSQL y arranca JavaFX:
+### Crear la base de demostración
+
+Ajusta el servidor, el puerto y el usuario de PostgreSQL. Usa un usuario con permiso para crear la base. Carga [el esquema](db/01_creacion.sql) y [los datos de ejemplo](db/02_datos_ejemplo.sql).
 
 ```powershell
-$env:PG_URL = 'jdbc:postgresql://localhost:5432/policlinico'
-$credencial = Get-Credential -Message 'Cuenta de PostgreSQL para la aplicación'
+$pgServidor = '127.0.0.1'
+$pgPuerto = 5432
+$pgUsuario = 'postgres'
+$pgConexion = @('-h', $pgServidor, '-p', "$pgPuerto", '-U', $pgUsuario)
+
+psql -X @pgConexion -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE policlinico_demo'
+if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear la base de demostración.' }
+psql -X @pgConexion -d policlinico_demo -v ON_ERROR_STOP=1 -f db/01_creacion.sql -f db/02_datos_ejemplo.sql
+if ($LASTEXITCODE -ne 0) { throw 'No se pudieron cargar el esquema y los datos de ejemplo.' }
+```
+
+### Crear las cuentas de aplicación
+
+Elige una clave para cada cuenta cuando PowerShell la solicite. La entrada se mantiene oculta. JShell genera los hashes con el mismo método que usa la aplicación y `psql` guarda los hashes.
+
+| Cuenta | Rol | Acceso principal |
+| --- | --- | --- |
+| `demo_enfermeria` | `ENFERMERA` | Sala de espera y registro de llegadas. |
+| `demo_medico` | `MEDICO`, vinculado a `M01` | Llamado y cierre de atenciones. |
+| `demo_direccion` | `DIRECTOR` | Reportes de guardia. |
+
+```powershell
+mvn -B compile
+if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar el proyecto.' }
+
+$generarHash = @'
+import cu.policlinico.servicio.ServicioAutenticacion;
+System.out.println(ServicioAutenticacion.generarHash(System.getenv("POLICLINICO_DEMO_CLAVE").toCharArray()));
+/exit
+'@
+
+$hashesDemo = @{}
+foreach ($nombre in 'demo_enfermeria', 'demo_medico', 'demo_direccion') {
+    $clave = Read-Host "Elige la clave para $nombre" -AsSecureString
+    try {
+        if ($clave.Length -eq 0) { throw "La clave de $nombre está vacía." }
+        $env:POLICLINICO_DEMO_CLAVE = [System.Net.NetworkCredential]::new('', $clave).Password
+        $salida = $generarHash | jshell --class-path target/classes -
+        $hash = @($salida | Where-Object { $_ -match '^pbkdf2\$210000\$[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+$' })
+        if ($LASTEXITCODE -ne 0 -or $hash.Count -ne 1) { throw "No se pudo generar el hash de $nombre." }
+        $hashesDemo[$nombre] = $hash[0]
+    } finally {
+        Remove-Item Env:POLICLINICO_DEMO_CLAVE -ErrorAction SilentlyContinue
+        $clave.Dispose()
+    }
+}
+
+@"
+INSERT INTO usuario (nombre_usuario, hash_contrasena, rol, codigo_medico) VALUES
+    ('demo_enfermeria', '$($hashesDemo['demo_enfermeria'])', 'ENFERMERA', NULL),
+    ('demo_medico', '$($hashesDemo['demo_medico'])', 'MEDICO', 'M01'),
+    ('demo_direccion', '$($hashesDemo['demo_direccion'])', 'DIRECTOR', NULL);
+"@ | psql -X @pgConexion -d policlinico_demo -v ON_ERROR_STOP=1
+if ($LASTEXITCODE -ne 0) { throw 'No se pudieron crear las cuentas de demostración.' }
+```
+
+### Abrir la aplicación y hacer el recorrido
+
+En el cuadro de credenciales introduce la cuenta del servidor PostgreSQL. En la ventana JavaFX usa las cuentas de aplicación que acabas de crear.
+
+```powershell
+$env:PG_URL = "jdbc:postgresql://$($pgServidor):$pgPuerto/policlinico_demo"
+$credencial = Get-Credential -UserName $pgUsuario -Message 'Cuenta de PostgreSQL para la aplicación'
 $env:PG_USUARIO = $credencial.UserName
 $env:PG_CLAVE = $credencial.GetNetworkCredential().Password
 try { mvn javafx:run } finally { Remove-Item Env:PG_CLAVE }
 ```
 
-En la ventana, entra con la cuenta de la tabla `usuario`. Las vistas están en `src/main/resources/vistas/`. El punto de entrada es `cu.policlinico.interfaz.GuardiaFx`.
+1. Inicia sesión como enfermería. En **Espera** verás cuatro llegadas. La roja encabeza la cola y la embarazada aparece antes que el otro paciente amarillo. Para probar el movimiento, selecciona la llegada #1 y reclasifícala de verde a amarillo.
+2. Cierra sesión y entra como médico. Llama al siguiente paciente y registra diagnóstico, tratamiento y destino para cerrar su atención.
+3. Cierra sesión y entra como dirección. En **Reportes**, elige el **23/11/2026** para consultar las llegadas por nivel y las atenciones por diagnóstico o destino de esa guardia.
 
 ## Uso del núcleo desde Java
 
@@ -105,7 +170,7 @@ Desde la raíz, ejecuta:
 mvn test
 ```
 
-Las pruebas unitarias cubren lista y cola vacías, un elemento, inserción, extracción, prioridad, reclasificación, validaciones, permisos y errores de persistencia. Para ejecutar también `PostgreSQLIntegracionTest`, define `PG_TEST_URL` con una URL JDBC hacia una base de prueba cuya cuenta pueda crear esquemas. La prueba crea y elimina su propio esquema y usa datos sintéticos. Maven deja los resultados en `target/surefire-reports/`.
+Las pruebas unitarias cubren lista y cola vacías, un elemento, inserción, extracción, prioridad, reclasificación, validaciones, permisos y errores de persistencia. Para ejecutar las tres pruebas de `PostgreSQLIntegracionTest`, define `PG_TEST_URL` con una URL JDBC hacia una base de prueba cuya cuenta pueda crear esquemas. La prueba crea y elimina su propio esquema y usa datos sintéticos. Maven deja los resultados en `target/surefire-reports/`.
 
 [Escenarios y resultados de verificación](docs/4_casos_de_prueba.md).
 

@@ -13,6 +13,16 @@ Datos de referencia de la guardia del 23 de noviembre de 2026. L1 llega a las 08
 | CP15–CP17 | Comparar un empate de nivel y hora, y pacientes con preferencia por embarazo o edad. | Se respeta la hora original, el ID resuelve empates exactos y la preferencia por edad aplica desde los 76 años. | `ColaPrioridadTest` |
 | Lista enlazada | Insertar y extraer al inicio, medio y final, vaciar y consultar índices inválidos. | Se conservan el orden, los enlaces y el tamaño. Los índices inválidos se rechazan. | `LinkedListTest` |
 
+## Límites de alerta
+
+| Nivel | Casos comprobados | Resultado esperado |
+| --- | --- | --- |
+| Amarillo | 29:59, 30:00 y 30:01 | La alerta aparece a partir del tercer caso. |
+| Verde | 1:59:59, 2:00:00 y 2:00:01 | La alerta aparece a partir del tercer caso. |
+| Rojo | Al llegar y tras tres horas de espera | El indicador de espera prolongada permanece oculto. |
+
+Estas comprobaciones se ejecutan en `NivelTriajeTest`.
+
 ## Acceso, atención y persistencia
 
 | Escenario | Resultado esperado | Comprobación |
@@ -20,7 +30,10 @@ Datos de referencia de la guardia del 23 de noviembre de 2026. L1 llega a las 08
 | Credenciales válidas, credenciales inválidas y cierre de sesión. | La sesión tiene el rol de la cuenta activa. Una clave incorrecta o una sesión cerrada impiden operar. | `ServicioAutenticacionTest`, `ServicioGuardiaTest` |
 | Registrar, reclasificar, llamar y finalizar una llegada. | PostgreSQL conserva número, historial y resultado. Una segunda espera del mismo carné se rechaza. | `PostgreSQLIntegracionTest` |
 | Llamar con una atención abierta y recuperar las atenciones del médico. | El segundo llamado se rechaza. Cada médico recupera sus propias atenciones. | `PostgreSQLIntegracionTest` |
+| Dos médicos llaman al mismo tiempo cuando queda una sola llegada en espera. | Un médico recibe la llegada, el otro recibe cola vacía y PostgreSQL conserva una sola atención. | `PostgreSQLIntegracionTest` con conexiones independientes. |
 | Cierre con diagnóstico nuevo o existente y consulta de reportes. | Se reutiliza el diagnóstico si ya existe. Un cierre inválido revierte y los siete reportes pueden consultarse. | `PostgreSQLIntegracionTest` |
 | Mostrar espera y reportes desde JavaFX. | El acceso funciona por rol, la tarjeta preferente muestra el icono y los reportes presentan los resultados de la fecha elegida. | Comprobación de interfaz con datos sintéticos. |
 
-Desde la raíz, ejecutar `mvn -B clean test` y definir `PG_TEST_URL` para incluir los dos métodos de integración en una base aislada. En la verificación del 5 de diciembre de 2026, las 48 pruebas pasaron con PostgreSQL 16.4 temporal. La comprobación de JavaFX también pasó con datos sintéticos.
+Desde la raíz, ejecutar `mvn -B clean test`. Definir `PG_TEST_URL` para incluir las tres pruebas de integración en una base aislada.
+
+El 6 de diciembre de 2026 pasaron **52 pruebas** con PostgreSQL 16.4 temporal. La ejecución sin `PG_TEST_URL` aprobó 49 y omitió las tres de integración. También se siguió la [guía de demostración](../README.md#ejecutar-la-aplicación-javafx) desde una base vacía y se comprobó el acceso a las funciones de enfermería, medicina y dirección, incluida la reclasificación, el cierre y los siete reportes.

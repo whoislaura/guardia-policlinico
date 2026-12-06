@@ -319,12 +319,7 @@ public final class GuardiaFx extends Application {
             Duration espera = Duration.between(tarjeta.llegada.fechaHora(), ahora);
             long segundos = Math.max(0, espera.toSeconds());
             tarjeta.tiempo.setText("%02d:%02d:%02d".formatted(segundos / 3600, segundos / 60 % 60, segundos % 60));
-            boolean alerta = switch (tarjeta.llegada.nivel()) {
-                case AMARILLO -> espera.compareTo(Duration.ofMinutes(30)) > 0;
-                case VERDE -> espera.compareTo(Duration.ofHours(2)) > 0;
-                case ROJO -> false;
-            };
-            mostrar(tarjeta.alerta, alerta);
+            mostrar(tarjeta.alerta, tarjeta.llegada.nivel().requiereAlerta(espera));
         }
     }
 

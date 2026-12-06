@@ -16,6 +16,12 @@ import org.postgresql.ds.PGSimpleDataSource;
 import java.nio.file.*;
 import java.sql.*;
 import java.time.*;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named="PG_TEST_URL",matches=".+")
@@ -68,6 +74,73 @@ class PostgreSQLIntegracionTest {
             assertEquals(NivelTriaje.VERDE,persistida.nivel());
         } finally {
             try(Connection c=ds.getConnection();Statement st=c.createStatement()){st.execute("DROP SCHEMA "+schema+" CASCADE");}
+        }
+    }
+
+    @Test
+    void dosMedicosSoloPuedenAsignarUnaVezLaUnicaLlegada() throws Exception {
+        PGSimpleDataSource ds = new PGSimpleDataSource();
+        ds.setURL(System.getenv("PG_TEST_URL"));
+        ds.setConnectTimeout(5);
+        ds.setSocketTimeout(8);
+        String schema = "llamados_" + Long.toUnsignedString(System.nanoTime());
+        try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
+            st.execute("CREATE SCHEMA " + schema);
+        }
+        ds.setCurrentSchema(schema);
+        try {
+            try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
+                st.execute(Files.readString(Path.of("db/01_creacion.sql")));
+                st.execute("""
+                        INSERT INTO medico VALUES
+                            ('M01', 'Médico uno', 'Medicina general', 'RP001'),
+                            ('M02', 'Médico dos', 'Medicina general', 'RP002')
+                        """);
+            }
+            LlegadaDAO dao = new LlegadaJdbcDAO(ds);
+            LocalDateTime llegada = LocalDateTime.of(2026, 11, 23, 8, 0);
+            Paciente paciente = new Paciente("00000000101", "Paciente de prueba",
+                    LocalDate.of(1985, 1, 1), "F", "Casa", "555");
+            Llegada registrada = dao.registrarLlegada(paciente, "Consulta", NivelTriaje.AMARILLO, false, llegada);
+            LocalDateTime llamado = llegada.plusMinutes(5);
+
+            CyclicBarrier inicio = new CyclicBarrier(2);
+            ExecutorService ejecutor = Executors.newFixedThreadPool(2);
+            try {
+                Future<Llegada> primera = ejecutor.submit(() -> {
+                    inicio.await(5, SECONDS);
+                    return new LlegadaJdbcDAO(ds).llamarSiguiente("M01", llamado);
+                });
+                Future<Llegada> segunda = ejecutor.submit(() -> {
+                    inicio.await(5, SECONDS);
+                    return new LlegadaJdbcDAO(ds).llamarSiguiente("M02", llamado);
+                });
+                Llegada resultadoUno = primera.get(12, SECONDS);
+                Llegada resultadoDos = segunda.get(12, SECONDS);
+                assertTrue((resultadoUno == null) != (resultadoDos == null),
+                        "Solo uno de los médicos debe recibir una llegada");
+                Llegada asignada = resultadoUno == null ? resultadoDos : resultadoUno;
+                String medico = resultadoUno == null ? "M02" : "M01";
+                assertEquals(registrada.numero(), asignada.numero());
+                assertEquals(EstadoLlegada.EN_ATENCION, asignada.estado());
+                assertEquals(0, dao.cargarEnEspera().length);
+
+                try (Connection c = ds.getConnection(); Statement st = c.createStatement();
+                     ResultSet rs = st.executeQuery("SELECT id_llegada, codigo_medico FROM atencion")) {
+                    assertTrue(rs.next(), "Debe existir una atención persistida");
+                    assertEquals(registrada.numero(), rs.getLong("id_llegada"));
+                    assertEquals(medico, rs.getString("codigo_medico"));
+                    assertFalse(rs.next(), "La misma llegada no debe tener una segunda atención");
+                }
+            } finally {
+                ejecutor.shutdownNow();
+                ejecutor.awaitTermination(12, SECONDS);
+            }
+        } finally {
+            ds.setCurrentSchema("public");
+            try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
+                st.execute("DROP SCHEMA " + schema + " CASCADE");
+            }
         }
     }
 

@@ -24,3 +24,19 @@ La funcionalidad CU05 reubica en la espera a un paciente cuyo nivel de triaje su
 4. Si la escritura falla, el servicio intenta recuperar la espera y avisa del error. Si PostgreSQL confirmó el cambio y después falla la recarga, el servicio señala la confirmación y exige actualizar la espera antes de seguir.
 
 La estructura ordena por nivel, condición preferente, fecha y hora original, y número de llegada. La preferencia por embarazo o por tener más de 75 años solo decide el orden dentro del mismo nivel.
+
+## Operaciones de la cola enlazada
+
+### SD-E01 · Insertar una llegada
+
+![Secuencia para insertar una llegada en la cola](diagramas/6_secuencia_insertar.png)
+
+`ColaPrioridad.insertar` comprueba que la llegada esté en espera y que no se repitan su número ni su carné. Después recorre los nodos hasta encontrar el índice ordenado. `LinkedList.add` enlaza el nodo nuevo y aumenta el tamaño. `ServicioGuardia` usa esta operación para cada llegada recuperada al reconstruir la espera.
+
+### SD-E02 · Consultar y extraer el frente
+
+![Secuencia para consultar y extraer el frente de la cola](diagramas/7_secuencia_frente_extraer.png)
+
+Con una cola vacía, ambas operaciones devuelven `null`. `frente()` devuelve el dato del primer nodo y conserva la lista. `extraer()` devuelve ese dato, hace que el siguiente nodo sea el nuevo frente y disminuye el tamaño.
+
+Estas secuencias describen la estructura en memoria. En CU08, el servicio solicita a PostgreSQL que seleccione e inicie la atención del paciente prioritario en una transacción. Después de confirmar la escritura, el servicio reconstruye la espera local.
