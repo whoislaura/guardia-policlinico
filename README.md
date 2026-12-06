@@ -80,7 +80,7 @@ cd guardia-policlinico
 
 ### Paso 2. Crear la base y cargar la demostración
 
-Ajusta el servidor, el puerto y el usuario de PostgreSQL si tu instalación usa otros valores. Carga [el esquema](db/01_creacion.sql) y [los datos de ejemplo](db/02_datos_ejemplo.sql) en una base nueva.
+Ajusta el servidor, el puerto y el usuario de PostgreSQL si tu instalación usa otros valores. Carga [el esquema](db/01_creacion.sql) y [los datos de ejemplo](db/02_datos_ejemplo.sql) en una base nueva. El resultado final muestra las fechas de guardia de la demo y los totales de cada una.
 
 ```powershell
 $pgServidor = '127.0.0.1'
@@ -120,9 +120,9 @@ Los datos de ejemplo crean las tres cuentas. La clave es **`DemoGuardia2026`** p
 
 ### Recorrido de ejemplo
 
-1. Entra como enfermería y abre **Sala de espera**. Verás cuatro llegadas. La roja está al frente y la embarazada va antes que el otro paciente amarillo. Para ver el desplazamiento, selecciona la llegada #1 y reclasifícala de verde a amarillo.
+1. Entra como enfermería y abre **Sala de espera**. Verás cuatro llegadas con esperas de unos **5 a 20 minutos** justo después de cargar los datos. Los tiempos se calculan desde la hora de carga en La Habana. La roja está al frente y la embarazada va antes que el otro paciente amarillo. Para ver el desplazamiento, selecciona la llegada #1 y reclasifícala de verde a amarillo.
 2. Cierra sesión y entra como médico. Pulsa **Llamar siguiente**, registra el diagnóstico, el tratamiento y el destino, y finaliza la atención.
-3. Cierra sesión y entra como dirección. En **Reportes**, selecciona el **23/11/2026** y consulta las llegadas por nivel y las atenciones por diagnóstico o destino.
+3. Cierra sesión y entra como dirección. En **Reportes**, selecciona una fecha de la columna `fecha_guardia_demo` que mostró el script al cargar. Si la carga abarca dos guardias, consulta ambas para ver todas las llegadas y elige la que muestra atenciones finalizadas para los reportes de diagnóstico o destino.
 
 ## 5. Estructura del proyecto y capas
 
@@ -214,7 +214,7 @@ El modelo relacional de PostgreSQL tiene 11 tablas para pacientes, médicos, gua
 | --- | --- |
 | [01_creacion.sql](db/01_creacion.sql) | Tablas, catálogos, restricciones, índice y disparadores. |
 | [02_datos_ejemplo.sql](db/02_datos_ejemplo.sql) | Guardia de muestra, llegadas, atenciones y cuentas demo con sus hashes. |
-| [03_consultas.sql](db/03_consultas.sql) | Ocho consultas de estadísticas y de alertas. |
+| [03_consultas.sql](db/03_consultas.sql) | Ocho consultas de estadísticas y alertas. Los reportes eligen la guardia más reciente con atenciones finalizadas o, si todavía no hay, la más reciente con llegadas. |
 
 ## 9. Pruebas
 
@@ -224,15 +224,15 @@ Desde la raíz del repositorio, ejecuta:
 mvn test
 ```
 
-Para incluir las tres pruebas de integración, define `PG_TEST_URL` con una URL JDBC a una base de prueba y una cuenta con permiso para crear y eliminar esquemas. Maven guarda los resultados en `target/surefire-reports/`.
+Para incluir las cuatro pruebas de integración, define `PG_TEST_URL` con una URL JDBC a una base de prueba y una cuenta con permiso para crear y eliminar esquemas. Maven guarda los resultados en `target/surefire-reports/`.
 
-JUnit cubre la lista y la cola vacías y con un solo elemento, el orden de prioridad, los límites de alerta, la autenticación, la persistencia y el llamado simultáneo. En la última verificación registrada pasaron **52 de 52 pruebas** con PostgreSQL 16.4. [Escenarios y resultados](docs/4_casos_de_prueba.md)
+JUnit cubre la lista y la cola vacías y con un solo elemento, el orden de prioridad, los límites de alerta, la autenticación, la persistencia y el llamado simultáneo. En la última verificación registrada pasaron **53 de 53 pruebas** con PostgreSQL 16.4. [Escenarios y resultados](docs/4_casos_de_prueba.md)
 
 ## 10. Ayuda
 
 - **Falla la conexión.** Comprueba que PostgreSQL esté en marcha y que el host, el puerto y la base de `PG_URL` coincidan con tu instalación. Usa la cuenta del servidor PostgreSQL en `PG_USUARIO` y `PG_CLAVE`.
 - **JavaFX muestra «Usuario o contraseña incorrectos».** Usa una cuenta de demostración con su clave y comprueba que `02_datos_ejemplo.sql` se ejecutó correctamente en la misma base a la que apunta `PG_URL`.
-- **El reporte de ejemplo está vacío.** Selecciona el **23/11/2026**, que es la fecha de la guardia precargada.
+- **El reporte de ejemplo está vacío.** Selecciona una fecha de `fecha_guardia_demo` que corresponda al tipo de reporte. La carga puede repartir las llegadas entre dos guardias cerca de las 07:00.
 - **La terminal no encuentra `psql`.** Comprueba que tengas instalado el cliente y que su directorio esté disponible en la variable `PATH`.
 
 ## 11. Integrantes del equipo

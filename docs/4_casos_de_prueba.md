@@ -2,7 +2,7 @@
 
 ## Reclasificación y cola de prioridad
 
-Datos de referencia de la guardia del 23 de noviembre de 2026. L1 llega a las 08:00 y L2 a las 08:05, ambos verdes. L3 llega a las 08:10, amarillo. L4 llega a las 08:15, amarilla embarazada. El orden inicial es **L4, L3, L1, L2**.
+La prueba de reclasificación usa como referencia fija la guardia del 23 de noviembre de 2026. L1 llega a las 08:00 y L2 a las 08:05, ambos verdes. L3 llega a las 08:10, amarillo. L4 llega a las 08:15, amarilla embarazada. El orden inicial es **L4, L3, L1, L2**.
 
 | Caso | Acción o dato de entrada | Resultado esperado | Comprobación |
 | --- | --- | --- | --- |
@@ -32,8 +32,9 @@ Estas comprobaciones se ejecutan en `NivelTriajeTest`.
 | Llamar con una atención abierta y recuperar las atenciones del médico. | El segundo llamado se rechaza. Cada médico recupera sus propias atenciones. | `PostgreSQLIntegracionTest` |
 | Dos médicos llaman al mismo tiempo cuando queda una sola llegada en espera. | Un médico recibe la llegada, el otro recibe cola vacía y PostgreSQL conserva una sola atención. | `PostgreSQLIntegracionTest` con conexiones independientes. |
 | Cierre con diagnóstico nuevo o existente y consulta de reportes. | Se reutiliza el diagnóstico si ya existe. Un cierre inválido revierte y los siete reportes pueden consultarse. | `PostgreSQLIntegracionTest` |
+| Cargar la demo a las 07:15 con una llegada exactamente a las 07:00. | La llegada de las 07:00 pertenece a la nueva guardia y las anteriores conservan su guardia de origen. | `PostgreSQLIntegracionTest` |
 | Mostrar espera y reportes desde JavaFX. | El acceso funciona por rol, la tarjeta preferente muestra el icono y los reportes presentan los resultados de la fecha elegida. | Comprobación de interfaz con datos sintéticos. |
 
-Desde la raíz, ejecutar `mvn -B clean test`. Definir `PG_TEST_URL` para incluir las tres pruebas de integración en una base aislada.
+Desde la raíz, ejecutar `mvn -B clean test`. Definir `PG_TEST_URL` para incluir las cuatro pruebas de integración en una base aislada.
 
-El 6 de diciembre de 2026 pasaron **52 pruebas** con PostgreSQL 16.4 temporal. La ejecución sin `PG_TEST_URL` aprobó 49 y omitió las tres de integración. También se siguió la [guía de demostración](../README.md#ejecutar-la-aplicación-javafx) desde una base vacía y se comprobó el acceso a las funciones de enfermería, medicina y dirección, incluida la reclasificación, el cierre y los siete reportes.
+El 6 de diciembre de 2026 pasaron **53 pruebas** con PostgreSQL 16.4 temporal. Sin `PG_TEST_URL`, Maven omite las cuatro pruebas de integración. También se siguió la [guía de demostración](../README.md#ejecutar-la-aplicación-javafx) desde una base vacía y se comprobó el acceso a las funciones de enfermería, medicina y dirección, incluida la reclasificación, el cierre y los siete reportes.
