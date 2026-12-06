@@ -110,7 +110,7 @@ try { mvn javafx:run } finally { Remove-Item Env:PG_CLAVE }
 
 ### Cuentas de demostración
 
-Los datos de ejemplo crean las tres cuentas. La clave es **`DemoGuardia2026`** para las tres. Estas credenciales son para la base de demostración.
+Los datos de ejemplo crean las tres cuentas y marcan las llegadas demo para el contador de la sala. La clave es **`DemoGuardia2026`** para las tres. Estas credenciales son para la base de demostración.
 
 | Cuenta | Rol | Acceso principal |
 | --- | --- | --- |
@@ -120,7 +120,7 @@ Los datos de ejemplo crean las tres cuentas. La clave es **`DemoGuardia2026`** p
 
 ### Recorrido de ejemplo
 
-1. Entra como enfermería y abre **Sala de espera**. Verás cuatro llegadas con esperas de unos **5 a 20 minutos** justo después de cargar los datos. Los tiempos se calculan desde la hora de carga en La Habana. La roja está al frente y la embarazada va antes que el otro paciente amarillo. Para ver el desplazamiento, selecciona la llegada #1 y reclasifícala de verde a amarillo.
+1. Entra como enfermería y abre **Sala de espera**. Al abrir JavaFX, los contadores de las llegadas precargadas que siguen en espera parten de **5 a 20 minutos** en la sala demo. El tiempo de las llegadas que registres se cuenta desde su registro. La roja está al frente y la embarazada va antes que el otro paciente amarillo. Para ver el desplazamiento, selecciona la llegada #1 y reclasifícala de verde a amarillo.
 2. Cierra sesión y entra como médico. Pulsa **Llamar siguiente**, registra el diagnóstico, el tratamiento y el destino, y finaliza la atención.
 3. Cierra sesión y entra como dirección. En **Reportes**, selecciona una fecha de la columna `fecha_guardia_demo` que mostró el script al cargar. Si la carga abarca dos guardias, consulta ambas para ver todas las llegadas y elige la que muestra atenciones finalizadas para los reportes de diagnóstico o destino.
 
@@ -226,7 +226,7 @@ mvn test
 
 Para incluir las cuatro pruebas de integración, define `PG_TEST_URL` con una URL JDBC a una base de prueba y una cuenta con permiso para crear y eliminar esquemas. Maven guarda los resultados en `target/surefire-reports/`.
 
-JUnit cubre la lista y la cola vacías y con un solo elemento, el orden de prioridad, los límites de alerta, la autenticación, la persistencia y el llamado simultáneo. En la última verificación registrada pasaron **53 de 53 pruebas** con PostgreSQL 16.4. [Escenarios y resultados](docs/4_casos_de_prueba.md)
+JUnit cubre la lista y la cola vacías y con un solo elemento, el orden de prioridad, los límites de alerta, la validación del registro, la autenticación, la persistencia y el llamado simultáneo. En la última verificación registrada pasaron **59 de 59 pruebas** con PostgreSQL 16.4. [Escenarios y resultados](docs/4_casos_de_prueba.md)
 
 ## 10. Ayuda
 

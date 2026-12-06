@@ -64,4 +64,15 @@ class ServicioAutenticacionTest {
         assertNotEquals(primero, segundo);
         assertTrue(primero.startsWith("pbkdf2$210000$"));
     }
+
+    @Test
+    void usuarioDemasiadoLargoSeRechazaAntesDeConsultarLaBase() {
+        ServicioAutenticacion servicio = new ServicioAutenticacion(nombre -> {
+            throw new AssertionError("No debe consultar la base");
+        });
+        char[] clave = "Clave".toCharArray();
+        assertThrows(IllegalArgumentException.class,
+                () -> servicio.autenticar("u".repeat(61), clave));
+        assertEquals('\0', clave[0]);
+    }
 }

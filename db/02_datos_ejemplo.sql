@@ -1,6 +1,11 @@
 -- Cargar después de 01_creacion.sql. El ejemplo termina tras reclasificar L2.
 BEGIN;
 
+CREATE TABLE espera_demo (
+ id_llegada integer PRIMARY KEY REFERENCES llegada(id_llegada) ON DELETE CASCADE,
+ minutos_iniciales integer NOT NULL CHECK (minutos_iniciales > 0)
+);
+
 -- La referencia fija es opcional y permite ejecutar las pruebas con fechas predecibles.
 CREATE TEMP TABLE demo_llegadas ON COMMIT DROP AS
 WITH reloj AS (
@@ -26,12 +31,12 @@ INSERT INTO guardia (inicio, fin)
 SELECT DISTINCT inicio_guardia, inicio_guardia + interval '1 day' FROM demo_llegadas;
 
 INSERT INTO paciente VALUES
- ('00000000001','Paciente Verde Uno','1990-01-01','F','Dirección de prueba','5550000'),
- ('00000000002','Paciente Verde Dos','1991-01-01','M','Dirección de prueba','5550000'),
- ('00000000003','Paciente Amarillo','1992-01-01','M','Dirección de prueba','5550000'),
- ('00000000004','Paciente Embarazada','1993-01-01','F','Dirección de prueba','5550000'),
- ('00000000005','Paciente atendido uno','1985-01-01','F','Dirección de prueba','5550000'),
- ('00000000006','Paciente atendido dos','1986-01-01','M','Dirección de prueba','5550000');
+ ('00000000001','Clara Mendoza','1990-01-01','F','Dirección de prueba','5550000'),
+ ('00000000002','Mateo Cabrera','1991-01-01','M','Dirección de prueba','5550000'),
+ ('00000000003','Elena Suárez','1992-01-01','M','Dirección de prueba','5550000'),
+ ('00000000004','Lucía Valdés','1993-01-01','F','Dirección de prueba','5550000'),
+ ('00000000005','Beatriz Ferrer','1985-01-01','F','Dirección de prueba','5550000'),
+ ('00000000006','Daniel Acosta','1986-01-01','M','Dirección de prueba','5550000');
 INSERT INTO medico VALUES ('M01','Médico de ejemplo','Medicina general','RP001');
 -- Cuentas activas para una base de demostración. La clave pública está en el README.
 INSERT INTO usuario (nombre_usuario, hash_contrasena, rol, codigo_medico) VALUES
@@ -43,6 +48,12 @@ INSERT INTO llegada (ci, fecha_hora_llegada, motivo_consulta, nivel_triaje, emba
 SELECT ci, fecha_hora_llegada, motivo, nivel, embarazada, estado, inicio_guardia
 FROM demo_llegadas
 ORDER BY ci;
+
+-- Solo las llegadas precargadas tendrán un contador visual que empieza al abrir JavaFX.
+INSERT INTO espera_demo (id_llegada, minutos_iniciales)
+SELECT l.id_llegada, (extract(epoch FROM (d.hora_carga - d.fecha_hora_llegada)) / 60)::integer
+FROM demo_llegadas d JOIN llegada l ON l.ci = d.ci
+WHERE d.estado = 'EN_ESPERA';
 
 INSERT INTO reclasificacion (id_llegada, nivel_anterior, nivel_nuevo, fecha_hora, motivo)
 SELECT l.id_llegada, 'VERDE', 'ROJO', muestra.hora_carga, 'Empeoramiento'

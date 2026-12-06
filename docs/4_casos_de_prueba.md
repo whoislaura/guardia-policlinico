@@ -28,6 +28,7 @@ Estas comprobaciones se ejecutan en `NivelTriajeTest`.
 | Escenario | Resultado esperado | Comprobación |
 | --- | --- | --- |
 | Credenciales válidas, credenciales inválidas y cierre de sesión. | La sesión tiene el rol de la cuenta activa. Una clave incorrecta o una sesión cerrada impiden operar. | `ServicioAutenticacionTest`, `ServicioGuardiaTest` |
+| Carné con letras o longitud incorrecta, nombre con números o símbolos y teléfono con formato inválido. | El registro se rechaza antes de escribir. Se admiten nombres con tildes, apóstrofos y guiones, y teléfonos con `+` inicial. Una ficha antigua puede consultarse para corregirla. | `PacienteTest`, `ServicioGuardiaTest` |
 | Registrar, reclasificar, llamar y finalizar una llegada. | PostgreSQL conserva número, historial y resultado. Una segunda espera del mismo carné se rechaza. | `PostgreSQLIntegracionTest` |
 | Llamar con una atención abierta y recuperar las atenciones del médico. | El segundo llamado se rechaza. Cada médico recupera sus propias atenciones. | `PostgreSQLIntegracionTest` |
 | Dos médicos llaman al mismo tiempo cuando queda una sola llegada en espera. | Un médico recibe la llegada, el otro recibe cola vacía y PostgreSQL conserva una sola atención. | `PostgreSQLIntegracionTest` con conexiones independientes. |
@@ -37,4 +38,4 @@ Estas comprobaciones se ejecutan en `NivelTriajeTest`.
 
 Desde la raíz, ejecutar `mvn -B clean test`. Definir `PG_TEST_URL` para incluir las cuatro pruebas de integración en una base aislada.
 
-El 6 de diciembre de 2026 pasaron **53 pruebas** con PostgreSQL 16.4 temporal. Sin `PG_TEST_URL`, Maven omite las cuatro pruebas de integración. También se siguió la [guía de demostración](../README.md#ejecutar-la-aplicación-javafx) desde una base vacía y se comprobó el acceso a las funciones de enfermería, medicina y dirección, incluida la reclasificación, el cierre y los siete reportes.
+El 6 de diciembre de 2026 pasaron **59 pruebas** con PostgreSQL 16.4 temporal. Sin `PG_TEST_URL`, Maven omite las cuatro pruebas de integración. La comprobación de interfaz de la guía de demostración corresponde a la ejecución anterior; las nuevas validaciones se verificaron con JUnit.

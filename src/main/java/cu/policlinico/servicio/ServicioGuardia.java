@@ -110,6 +110,7 @@ public final class ServicioGuardia {
         if (paciente == null || nivel == null) {
             throw new IllegalArgumentException("Seleccione paciente y nivel de triaje.");
         }
+        paciente.validarRegistro();
         validarTexto(motivo, 300, "Indique un motivo de consulta de hasta 300 caracteres.");
         LocalDateTime instante = LocalDateTime.now(reloj);
         paciente.edadEn(instante.toLocalDate());

@@ -3,7 +3,7 @@
 PostgreSQL conserva las llegadas, sus reclasificaciones, las atenciones y las cuentas. El servicio recupera la cola leyendo las llegadas en estado `EN_ESPERA`.
 
 1. [01_creacion.sql](../db/01_creacion.sql) crea las tablas, los catálogos, los índices y los disparadores.
-2. [02_datos_ejemplo.sql](../db/02_datos_ejemplo.sql) carga cuatro llegadas en espera y dos atenciones finalizadas respecto a la hora de La Habana, y crea las tres cuentas demo con sus hashes. Asigna las llegadas a su guardia y muestra los totales por fecha al terminar. Los accesos se describen en el [README](../README.md#cuentas-de-demostración).
+2. [02_datos_ejemplo.sql](../db/02_datos_ejemplo.sql) carga cuatro llegadas en espera y dos atenciones finalizadas respecto a la hora de La Habana, y crea las tres cuentas demo con sus hashes. Asigna las llegadas a su guardia y muestra los totales por fecha al terminar. La tabla `espera_demo` identifica las llegadas precargadas y su espera visual inicial al abrir JavaFX. La fecha registrada se usa para la prioridad y los reportes. Los accesos se describen en el [README](../README.md#cuentas-de-demostración).
 3. [03_consultas.sql](../db/03_consultas.sql) contiene ocho consultas de estadísticas y de alertas. Los reportes usan la guardia más reciente con atenciones finalizadas o, si todavía no hay, la más reciente con llegadas. Las alertas revisan la espera de todas las guardias con la hora de La Habana. En JavaFX, el usuario puede elegir la fecha para los siete reportes.
 
 ## Diagrama entidad-relación

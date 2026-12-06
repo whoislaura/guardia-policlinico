@@ -150,6 +150,26 @@ class ServicioGuardiaTest {
     }
 
     @Test
+    void registroInvalidoNoLlegaAlDao() {
+        DAOPrueba dao = new DAOPrueba();
+        ServicioGuardia servicio = servicio(dao, "ENFERMERA");
+        Paciente conNumero = new Paciente("00000000001", "Ana 2", LocalDate.of(2000, 1, 1),
+                "F", "Casa", "5555");
+        Paciente telefonoInvalido = new Paciente("00000000001", "Ana", LocalDate.of(2000, 1, 1),
+                "F", "Casa", "55A5");
+        Paciente sexoInvalido = new Paciente("00000000001", "Ana", LocalDate.of(2000, 1, 1),
+                "Z", "Casa", "5555");
+        Paciente nacimientoFuturo = new Paciente("00000000001", "Ana", AHORA.toLocalDate().plusDays(1),
+                "F", "Casa", "5555");
+        for (Paciente paciente : new Paciente[] {conNumero, telefonoInvalido, sexoInvalido, nacimientoFuturo}) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> servicio.registrarLlegada(paciente, "Consulta", NivelTriaje.VERDE, false));
+        }
+        assertEquals(0, dao.mutaciones);
+        assertEquals(0, servicio.consultarEspera().length);
+    }
+
+    @Test
     void duplicadoDeEsperaInformaLaReglaSinExponerSql() {
         DAOPrueba dao = new DAOPrueba(llegada(1, NivelTriaje.VERDE));
         ServicioGuardia servicio = servicio(dao, "ENFERMERA");

@@ -26,6 +26,9 @@ public final class ServicioAutenticacion {
             if (nombre == null || nombre.isBlank() || contrasena == null || contrasena.length == 0) {
                 throw new IllegalArgumentException("Introduzca usuario y contraseña.");
             }
+            if (nombre.trim().length() > 60) {
+                throw new IllegalArgumentException("El usuario admite hasta 60 caracteres.");
+            }
             UsuarioCuenta cuenta = usuarios.buscarActivo(nombre.trim());
             if (cuenta == null || !verificar(contrasena, cuenta.hashContrasena())) {
                 throw new SecurityException("Usuario o contraseña incorrectos.");

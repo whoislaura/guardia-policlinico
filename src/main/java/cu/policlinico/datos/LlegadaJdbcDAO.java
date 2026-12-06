@@ -9,6 +9,8 @@ import javax.sql.DataSource;
 import java.sql.*;
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 
 public final class LlegadaJdbcDAO implements LlegadaDAO {
     private static final String DATOS_LLEGADA = """
@@ -180,6 +182,21 @@ public final class LlegadaJdbcDAO implements LlegadaDAO {
         try (Connection c = dataSource.getConnection(); PreparedStatement st = c.prepareStatement(
                 DATOS_LLEGADA + "WHERE l.estado='EN_ESPERA' ORDER BY l.id_llegada")) {
             return leerLlegadas(st, EstadoLlegada.EN_ESPERA);
+        }
+    }
+
+    public Map<Long, Integer> cargarMinutosEsperaDemo() throws SQLException {
+        try (Connection c = dataSource.getConnection(); Statement st = c.createStatement()) {
+            try (ResultSet tabla = st.executeQuery(
+                    "SELECT to_regclass(format('%I.espera_demo', current_schema())) IS NOT NULL")) {
+                if (!tabla.next() || !tabla.getBoolean(1)) return Map.of();
+            }
+
+            Map<Long, Integer> minutos = new HashMap<>();
+            try (ResultSet filas = st.executeQuery("SELECT id_llegada, minutos_iniciales FROM espera_demo")) {
+                while (filas.next()) minutos.put(filas.getLong(1), filas.getInt(2));
+            }
+            return minutos;
         }
     }
 

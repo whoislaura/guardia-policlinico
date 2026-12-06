@@ -12,6 +12,7 @@ import cu.policlinico.servicio.ServicioGuardia;
 import cu.policlinico.servicio.Sesion;
 
 import java.io.IOException;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -20,6 +21,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -48,6 +50,8 @@ public final class GuardiaFx extends Application {
     private final Clock reloj = Clock.system(ZoneId.of("America/Havana"));
     private final Timeline tiempos = new Timeline(new KeyFrame(javafx.util.Duration.seconds(1), event -> actualizarTiempos()));
     private Tarjeta[] tarjetas = new Tarjeta[0];
+    private LocalDateTime horaApertura;
+    private Map<Long, Integer> minutosEsperaDemo = Map.of();
     private Stage ventana;
     private Vista principal;
     private Sesion sesion;
@@ -60,6 +64,7 @@ public final class GuardiaFx extends Application {
 
     @Override
     public void start(Stage stage) {
+        horaApertura = LocalDateTime.now(reloj);
         ventana = stage;
         ventana.setTitle("Guardia del policlínico");
         ventana.setMinWidth(960);
@@ -111,16 +116,29 @@ public final class GuardiaFx extends Application {
         accion(vista.boton("entrar"), ACENTO, BLANCO, () -> {
             String usuario = vista.texto("usuario").getText().trim();
             char[] clave = vista.texto("clave").getText().toCharArray();
-            vista.texto("clave").clear();
             try {
+                if (usuario.isEmpty() || usuario.length() > 60) {
+                    vista.texto("usuario").requestFocus();
+                    throw new IllegalArgumentException("Indica un usuario de hasta 60 caracteres.");
+                }
+                if (clave.length == 0) {
+                    vista.texto("clave").requestFocus();
+                    throw new IllegalArgumentException("Introduce la contraseña.");
+                }
+                vista.texto("clave").clear();
                 PGSimpleDataSource fuente = configurarConexion();
                 sesion = new ServicioAutenticacion(new UsuarioJdbcDAO(fuente)).autenticar(usuario, clave);
-                servicio = new ServicioGuardia(new LlegadaJdbcDAO(fuente), sesion, reloj);
+                LlegadaJdbcDAO llegadas = new LlegadaJdbcDAO(fuente);
+                minutosEsperaDemo = llegadas.cargarMinutosEsperaDemo();
+                servicio = new ServicioGuardia(llegadas, sesion, reloj);
                 abrirPrincipal();
+            } catch (SQLException ex) {
+                cerrarSesion();
+                aviso(vista, "No se pudieron cargar los tiempos de la sala. Compruebe la conexión.", true);
             } catch (IllegalArgumentException | IllegalStateException | SecurityException ex) {
                 cerrarSesion();
                 aviso(vista, ex.getMessage(), true);
-                vista.texto(usuario.isEmpty() ? "usuario" : "clave").requestFocus();
+                vista.texto(usuario.isEmpty() || usuario.length() > 60 ? "usuario" : "clave").requestFocus();
             } finally {
                 java.util.Arrays.fill(clave, '\0');
             }
@@ -229,7 +247,9 @@ public final class GuardiaFx extends Application {
                 Vista nodo = new Vista("nodo");
                 pintarNodo(nodo, llegada);
                 Label tiempo = nodo.etiqueta("tiempo");
-                tarjetas[pos++] = new Tarjeta(llegada, tiempo, nodo.etiqueta("alerta"));
+                Integer minutosDemo = minutosEsperaDemo.get(llegada.numero());
+                LocalDateTime inicio = minutosDemo == null ? llegada.fechaHora() : horaApertura.minusMinutes(minutosDemo);
+                tarjetas[pos++] = new Tarjeta(llegada.nivel(), inicio, tiempo, nodo.etiqueta("alerta"));
                 if ("ENFERMERA".equals(sesion.rol())) {
                     Button tarjeta = new Button();
                     tarjeta.setGraphic(nodo.raiz);
@@ -277,7 +297,8 @@ public final class GuardiaFx extends Application {
             String motivo = vista.texto("motivo").getText().trim();
             if (nivel.getValue() == null || motivo.isEmpty() || motivo.length() > 200) {
                 vista.etiqueta("error").setText("Selecciona un nivel superior e indica un motivo de hasta 200 caracteres.");
-                vista.texto("motivo").requestFocus();
+                if (nivel.getValue() == null) nivel.requestFocus();
+                else vista.texto("motivo").requestFocus();
                 return;
             }
             double origen = tarjeta.getLayoutY();
@@ -316,10 +337,10 @@ public final class GuardiaFx extends Application {
     private void actualizarTiempos() {
         LocalDateTime ahora = LocalDateTime.now(reloj);
         for (Tarjeta tarjeta : tarjetas) {
-            Duration espera = Duration.between(tarjeta.llegada.fechaHora(), ahora);
+            Duration espera = Duration.between(tarjeta.inicioEspera(), ahora);
             long segundos = Math.max(0, espera.toSeconds());
             tarjeta.tiempo.setText("%02d:%02d:%02d".formatted(segundos / 3600, segundos / 60 % 60, segundos % 60));
-            mostrar(tarjeta.alerta, tarjeta.llegada.nivel().requiereAlerta(espera));
+            mostrar(tarjeta.alerta, tarjeta.nivel().requiereAlerta(espera));
         }
     }
 
@@ -362,13 +383,31 @@ public final class GuardiaFx extends Application {
                     throw new IllegalArgumentException("El carné cambió. Pulsa Buscar para comprobar la ficha correcta.");
                 }
                 String nombre = textoObligatorio(vista, "nombre", 100, "Indica un nombre de hasta 100 caracteres.");
+                try {
+                    Paciente.validarNombre(nombre);
+                } catch (IllegalArgumentException ex) {
+                    vista.texto("nombre").requestFocus();
+                    throw ex;
+                }
                 LocalDate nacimiento = leerFecha(vista.fecha("nacimiento"));
                 if (nacimiento.isAfter(LocalDate.now(reloj))) {
                     vista.fecha("nacimiento").requestFocus();
                     throw new IllegalArgumentException("El nacimiento no puede ser posterior a hoy.");
                 }
                 String sexo = seleccionar(vista, "sexo", "Selecciona el sexo.");
+                try {
+                    Paciente.validarSexo(sexo);
+                } catch (IllegalArgumentException ex) {
+                    vista.eleccion("sexo").requestFocus();
+                    throw ex;
+                }
                 String telefono = textoObligatorio(vista, "telefono", 20, "Indica un teléfono de hasta 20 caracteres.");
+                try {
+                    Paciente.validarTelefono(telefono);
+                } catch (IllegalArgumentException ex) {
+                    vista.texto("telefono").requestFocus();
+                    throw ex;
+                }
                 String direccion = textoObligatorio(vista, "direccion", Integer.MAX_VALUE, "Indica la dirección.");
                 NivelTriaje nivel = nivel(seleccionar(vista, "nivel", "Selecciona el nivel de triaje."));
                 String motivo = textoObligatorio(vista, "motivo", 300, "Indica un motivo de hasta 300 caracteres.");
@@ -563,6 +602,10 @@ public final class GuardiaFx extends Application {
             LocalDate fecha = leerFecha(vista.fecha("fecha"));
             ChoiceBox<ReporteGuardia> tipo = vista.eleccion("tipo");
             ReporteGuardia reporte = tipo.getValue();
+            if (reporte == null) {
+                tipo.requestFocus();
+                throw new IllegalArgumentException("Selecciona un reporte.");
+            }
             String[][] filas = servicio.consultarReporte(reporte, fecha);
             vista.etiqueta("periodo").setTextFill(Color.web("#486581"));
             vista.etiqueta("periodo").setText(fecha.format(FECHA) + " 07:00 → "
@@ -670,7 +713,7 @@ public final class GuardiaFx extends Application {
         region.setBackground(new Background(new BackgroundFill(Color.web(color), new CornerRadii(radio), Insets.EMPTY)));
     }
 
-    private record Tarjeta(Llegada llegada, Label tiempo, Label alerta) { }
+    private record Tarjeta(NivelTriaje nivel, LocalDateTime inicioEspera, Label tiempo, Label alerta) { }
 
     private static final class Vista {
         final FXMLLoader loader;

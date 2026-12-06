@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.nio.file.*;
 import java.sql.*;
 import java.time.*;
+import java.util.Map;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -35,6 +36,7 @@ class PostgreSQLIntegracionTest {
         String schema="is2_"+Long.toUnsignedString(System.nanoTime());
         try(Connection c=ds.getConnection();Statement st=c.createStatement()){st.execute("CREATE SCHEMA "+schema);}
         ds.setCurrentSchema(schema);
+        LlegadaJdbcDAO dao = new LlegadaJdbcDAO(ds);
         try {
             try(Connection c=ds.getConnection();Statement st=c.createStatement()) {
                 st.execute(Files.readString(Path.of("db/01_creacion.sql")));
@@ -42,17 +44,19 @@ class PostgreSQLIntegracionTest {
                     assertTrue(usuarios.next());
                     assertEquals(0, usuarios.getInt(1), "El esquema por sí solo no crea usuarios");
                 }
+                assertTrue(dao.cargarMinutosEsperaDemo().isEmpty(), "El esquema normal no contiene datos demo");
                 cargarDatosEjemplo(st, CARGA_FIJA);
                 st.execute(Files.readString(Path.of("db/03_consultas.sql")));
                 assertThrows(SQLException.class,()->st.execute("UPDATE llegada SET nivel_triaje='VERDE' WHERE nivel_triaje='ROJO'"));
             }
-            LlegadaJdbcDAO dao=new LlegadaJdbcDAO(ds);
+            assertEquals(Map.of(1L, 20, 2L, 15, 3L, 10, 4L, 5), dao.cargarMinutosEsperaDemo());
             assertEquals(4,dao.cargarEnEspera().length);
             LocalDateTime ahora=LocalDateTime.of(2026,11,23,8,30);
             Llegada primera=dao.llamarSiguiente("M01",ahora);
             assertEquals("00000000002",primera.paciente().ci());
             assertEquals(EstadoLlegada.EN_ATENCION,primera.estado());
             Llegada nueva=dao.registrarLlegada(primera.paciente(),"Nueva consulta",NivelTriaje.VERDE,false,ahora.plusMinutes(1));
+            assertFalse(dao.cargarMinutosEsperaDemo().containsKey(nueva.numero()), "La nueva llegada usa su hora real");
             assertThrows(SQLException.class,()->dao.registrarLlegada(primera.paciente(),"Duplicada",NivelTriaje.VERDE,false,ahora.plusMinutes(2)));
             dao.reclasificarPersistida(nueva.numero(),NivelTriaje.VERDE,NivelTriaje.ROJO,"Empeora",ahora.plusMinutes(3));
             assertThrows(IllegalStateException.class, () -> dao.llamarSiguiente("M01", ahora.plusMinutes(4)));
