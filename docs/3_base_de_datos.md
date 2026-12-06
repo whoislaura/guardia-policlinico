@@ -3,7 +3,7 @@
 PostgreSQL conserva las llegadas, sus reclasificaciones, las atenciones y las cuentas. El servicio recupera la cola leyendo las llegadas en estado `EN_ESPERA`.
 
 1. [01_creacion.sql](../db/01_creacion.sql) crea las tablas, los catálogos, los índices y los disparadores.
-2. [02_datos_ejemplo.sql](../db/02_datos_ejemplo.sql) registra la guardia de ejemplo, cuatro llegadas en espera y dos atenciones finalizadas para los reportes.
+2. [02_datos_ejemplo.sql](../db/02_datos_ejemplo.sql) registra la guardia de ejemplo, cuatro llegadas en espera, dos atenciones finalizadas y las tres cuentas de demostración con sus hashes. Los accesos se describen en el [README](../README.md#cuentas-de-demostración).
 3. [03_consultas.sql](../db/03_consultas.sql) contiene ocho consultas de estadísticas y de alertas. La consulta de alertas revisa la espera de todas las guardias. JavaFX ofrece siete reportes por guardia, con la fecha que el usuario selecciona.
 
 ## Diagrama entidad-relación

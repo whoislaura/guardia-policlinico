@@ -7,6 +7,11 @@ INSERT INTO paciente VALUES
  ('00000000003','Paciente Amarillo','1992-01-01','M','Dirección de prueba','5550000'),
  ('00000000004','Paciente Embarazada','1993-01-01','F','Dirección de prueba','5550000');
 INSERT INTO medico VALUES ('M01','Médico de ejemplo','Medicina general','RP001');
+-- Cuentas activas para una base de demostración. La clave pública está en el README.
+INSERT INTO usuario (nombre_usuario, hash_contrasena, rol, codigo_medico) VALUES
+ ('demo_enfermeria','pbkdf2$210000$NuBV4b94idJdCVeNAkX44Q==$jM00539D57urdWpPYmmApAwq1KehP8S7HwSYM22YpqY=','ENFERMERA',NULL),
+ ('demo_medico','pbkdf2$210000$8GQL0kdp9PGyBtV4f1y9rA==$8XnjA50BQQSkYwdOr++gmHhLVSRNFB4ZDz+rJTu+DDQ=','MEDICO','M01'),
+ ('demo_direccion','pbkdf2$210000$0EbYWQRlgO6M1vixEUfv5A==$8TidZQ/y9ND+QiJm5x5SWLHIWSApETcV3DqtRgbbxXQ=','DIRECTOR',NULL);
 INSERT INTO llegada(ci,fecha_hora_llegada,motivo_consulta,nivel_triaje,embarazada,estado,inicio_guardia) VALUES
  ('00000000001','2026-11-23 08:00','Consulta','VERDE',false,'EN_ESPERA','2026-11-23 07:00'),
  ('00000000002','2026-11-23 08:05','Dificultad respiratoria','VERDE',false,'EN_ESPERA','2026-11-23 07:00'),

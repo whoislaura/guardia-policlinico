@@ -70,9 +70,9 @@ psql -X @pgConexion -d policlinico_demo -v ON_ERROR_STOP=1 -f db/01_creacion.sql
 if ($LASTEXITCODE -ne 0) { throw 'No se pudieron cargar el esquema y los datos de ejemplo.' }
 ```
 
-### Crear las cuentas de aplicación
+### Cuentas de demostración
 
-Elige una clave para cada cuenta cuando PowerShell la solicite. La entrada se mantiene oculta. JShell genera los hashes con el mismo método que usa la aplicación y `psql` guarda los hashes.
+Al cargar los datos de ejemplo se crean estas tres cuentas. La clave es `DemoGuardia2026` para las tres. Usa estas credenciales públicas solo en la base de demostración.
 
 | Cuenta | Rol | Acceso principal |
 | --- | --- | --- |
@@ -80,44 +80,9 @@ Elige una clave para cada cuenta cuando PowerShell la solicite. La entrada se ma
 | `demo_medico` | `MEDICO`, vinculado a `M01` | Llamado y cierre de atenciones. |
 | `demo_direccion` | `DIRECTOR` | Reportes de guardia. |
 
-```powershell
-mvn -B compile
-if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar el proyecto.' }
-
-$generarHash = @'
-import cu.policlinico.servicio.ServicioAutenticacion;
-System.out.println(ServicioAutenticacion.generarHash(System.getenv("POLICLINICO_DEMO_CLAVE").toCharArray()));
-/exit
-'@
-
-$hashesDemo = @{}
-foreach ($nombre in 'demo_enfermeria', 'demo_medico', 'demo_direccion') {
-    $clave = Read-Host "Elige la clave para $nombre" -AsSecureString
-    try {
-        if ($clave.Length -eq 0) { throw "La clave de $nombre está vacía." }
-        $env:POLICLINICO_DEMO_CLAVE = [System.Net.NetworkCredential]::new('', $clave).Password
-        $salida = $generarHash | jshell --class-path target/classes -
-        $hash = @($salida | Where-Object { $_ -match '^pbkdf2\$210000\$[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+$' })
-        if ($LASTEXITCODE -ne 0 -or $hash.Count -ne 1) { throw "No se pudo generar el hash de $nombre." }
-        $hashesDemo[$nombre] = $hash[0]
-    } finally {
-        Remove-Item Env:POLICLINICO_DEMO_CLAVE -ErrorAction SilentlyContinue
-        $clave.Dispose()
-    }
-}
-
-@"
-INSERT INTO usuario (nombre_usuario, hash_contrasena, rol, codigo_medico) VALUES
-    ('demo_enfermeria', '$($hashesDemo['demo_enfermeria'])', 'ENFERMERA', NULL),
-    ('demo_medico', '$($hashesDemo['demo_medico'])', 'MEDICO', 'M01'),
-    ('demo_direccion', '$($hashesDemo['demo_direccion'])', 'DIRECTOR', NULL);
-"@ | psql -X @pgConexion -d policlinico_demo -v ON_ERROR_STOP=1
-if ($LASTEXITCODE -ne 0) { throw 'No se pudieron crear las cuentas de demostración.' }
-```
-
 ### Abrir la aplicación y hacer el recorrido
 
-En el cuadro de credenciales introduce la cuenta del servidor PostgreSQL. En la ventana JavaFX usa las cuentas de aplicación que acabas de crear.
+En el cuadro de credenciales introduce la cuenta del servidor PostgreSQL. En la ventana JavaFX inicia sesión con una de las cuentas de demostración de la tabla.
 
 ```powershell
 $env:PG_URL = "jdbc:postgresql://$($pgServidor):$pgPuerto/policlinico_demo"

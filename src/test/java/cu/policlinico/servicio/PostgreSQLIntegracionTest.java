@@ -35,6 +35,10 @@ class PostgreSQLIntegracionTest {
         try {
             try(Connection c=ds.getConnection();Statement st=c.createStatement()) {
                 st.execute(Files.readString(Path.of("db/01_creacion.sql")));
+                try (ResultSet usuarios = st.executeQuery("SELECT count(*) FROM usuario")) {
+                    assertTrue(usuarios.next());
+                    assertEquals(0, usuarios.getInt(1), "El esquema por sí solo no crea usuarios");
+                }
                 st.execute(Files.readString(Path.of("db/02_datos_ejemplo.sql")));
                 st.execute(Files.readString(Path.of("db/03_consultas.sql")));
                 assertThrows(SQLException.class,()->st.execute("UPDATE llegada SET nivel_triaje='VERDE' WHERE nivel_triaje='ROJO'"));
@@ -53,15 +57,23 @@ class PostgreSQLIntegracionTest {
             assertThrows(IllegalArgumentException.class,()->dao.finalizarAtencion(primera.numero(),"M01",1,"Tratamiento","REMISION",null,ahora.plusMinutes(5)));
             dao.finalizarAtencion(primera.numero(),"M01",1,"Tratamiento","ALTA",null,ahora.plusMinutes(5));
             assertEquals(nueva.numero(),dao.llamarSiguiente("M01",ahora.plusMinutes(6)).numero());
-            String hash=ServicioAutenticacion.generarHash("ClavePrueba".toCharArray());
-            try(Connection c=ds.getConnection();PreparedStatement st=c.prepareStatement(
-                    "INSERT INTO usuario(nombre_usuario,hash_contrasena,rol,activo) VALUES ('enfermera',?,'ENFERMERA',true)")) {
-                st.setString(1,hash);st.executeUpdate();
+            ServicioAutenticacion acceso = new ServicioAutenticacion(new UsuarioJdbcDAO(ds));
+            String claveDemo = "DemoGuardia2026";
+            try (Sesion enfermeria = acceso.autenticar("demo_enfermeria", claveDemo.toCharArray());
+                 Sesion medicina = acceso.autenticar("demo_medico", claveDemo.toCharArray());
+                 Sesion direccion = acceso.autenticar("demo_direccion", claveDemo.toCharArray())) {
+                assertEquals("ENFERMERA", enfermeria.rol());
+                assertNull(enfermeria.codigoMedico());
+                assertEquals("MEDICO", medicina.rol());
+                assertEquals("M01", medicina.codigoMedico());
+                assertEquals("DIRECTOR", direccion.rol());
+                assertNull(direccion.codigoMedico());
+
+                Clock reloj = Clock.fixed(ahora.plusMinutes(6).toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+                ServicioGuardia servicio = new ServicioGuardia(dao, enfermeria, reloj);
+                String resultado = new ControladorGuardia(servicio).reclasificar("00000000003", "ROJO", "Empeora");
+                assertFalse(resultado.startsWith("Error"), resultado);
             }
-            var sesion=new ServicioAutenticacion(new UsuarioJdbcDAO(ds)).autenticar("enfermera","ClavePrueba".toCharArray());
-            var servicio=new ServicioGuardia(dao,sesion,Clock.fixed(ahora.plusMinutes(6).toInstant(ZoneOffset.UTC),ZoneOffset.UTC));
-            String resultado=new ControladorGuardia(servicio).reclasificar("00000000003","ROJO","Empeora");
-            assertFalse(resultado.startsWith("Error"),resultado);
             assertEquals(NivelTriaje.ROJO,java.util.Arrays.stream(dao.cargarEnEspera()).filter(l->l.paciente().ci().equals("00000000003")).findFirst().orElseThrow().nivel());
             // Forzar fallo del historial después del UPDATE para comprobar atomicidad.
             try(Connection c=ds.getConnection();Statement st=c.createStatement()) {
