@@ -137,12 +137,14 @@ public final class LlegadaJdbcDAO implements LlegadaDAO {
                 bloquearCola(c);
                 int diagnostico = nombreDiagnostico == null ? idDiagnostico : obtenerOCrearDiagnostico(c, nombreDiagnostico);
                 try(PreparedStatement st=c.prepareStatement("""
-                    UPDATE atencion SET hora_fin=?,id_diagnostico=?,tratamiento=?,destino=?,diagnostico_presuntivo=?
-                    WHERE id_llegada=? AND codigo_medico=? AND hora_fin IS NULL AND hora_inicio<=?
+                    UPDATE atencion a SET hora_fin=?,id_diagnostico=?,tratamiento=?,destino=?,diagnostico_presuntivo=?
+                    FROM llegada l
+                    WHERE a.id_llegada=l.id_llegada AND a.id_llegada=? AND a.codigo_medico=?
+                        AND a.hora_fin IS NULL AND a.hora_inicio BETWEEN l.fecha_hora_llegada AND ?
                     """)) {
                     st.setObject(1,instante);st.setInt(2,diagnostico);st.setString(3,tratamiento.trim());st.setString(4,destino);st.setString(5,presuntivo);
                     st.setLong(6,numero);st.setString(7,codigoMedico);st.setObject(8,instante);
-                    if(st.executeUpdate()!=1) throw new IllegalStateException("La atención ya no está abierta para este médico o su hora final es inválida.");
+                    if(st.executeUpdate()!=1) throw new IllegalStateException("La atención ya no está abierta para este médico o sus horarios son inválidos.");
                 }
                 try(PreparedStatement st=c.prepareStatement("UPDATE llegada SET estado='ATENDIDO' WHERE id_llegada=? AND estado='EN_ATENCION'")){
                     st.setLong(1,numero);if(st.executeUpdate()!=1) throw new SQLException("La llegada no está en atención.");

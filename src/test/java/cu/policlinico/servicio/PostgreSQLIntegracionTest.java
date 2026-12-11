@@ -47,22 +47,47 @@ class PostgreSQLIntegracionTest {
                 assertTrue(dao.cargarMinutosEsperaDemo().isEmpty(), "El esquema normal no contiene datos demo");
                 cargarDatosEjemplo(st, CARGA_FIJA);
                 st.execute(Files.readString(Path.of("db/03_consultas.sql")));
-                assertThrows(SQLException.class,()->st.execute("UPDATE llegada SET nivel_triaje='VERDE' WHERE nivel_triaje='ROJO'"));
+                try (ResultSet disparadores = st.executeQuery("""
+                        SELECT t.tgname FROM pg_trigger t
+                        JOIN pg_class c ON c.oid = t.tgrelid
+                        JOIN pg_namespace n ON n.oid = c.relnamespace
+                        WHERE n.nspname = current_schema() AND NOT t.tgisinternal
+                        """)) {
+                    assertFalse(disparadores.next(), "El esquema solo usa los mecanismos internos de PostgreSQL");
+                }
             }
             assertEquals(Map.of(1L, 20, 2L, 15, 3L, 10, 4L, 5), dao.cargarMinutosEsperaDemo());
             assertEquals(4,dao.cargarEnEspera().length);
             LocalDateTime ahora=LocalDateTime.of(2026,11,23,8,30);
+            assertThrows(IllegalArgumentException.class, () -> dao.llamarSiguiente("M01", CARGA_FIJA.minusHours(1)));
+            assertEquals(4, dao.cargarEnEspera().length);
             Llegada primera=dao.llamarSiguiente("M01",ahora);
             assertEquals("00000000002",primera.paciente().ci());
             assertEquals(EstadoLlegada.EN_ATENCION,primera.estado());
             Llegada nueva=dao.registrarLlegada(primera.paciente(),"Nueva consulta",NivelTriaje.VERDE,false,ahora.plusMinutes(1));
             assertFalse(dao.cargarMinutosEsperaDemo().containsKey(nueva.numero()), "La nueva llegada usa su hora real");
             assertThrows(SQLException.class,()->dao.registrarLlegada(primera.paciente(),"Duplicada",NivelTriaje.VERDE,false,ahora.plusMinutes(2)));
+            assertThrows(IllegalArgumentException.class, () -> dao.reclasificarPersistida(
+                    primera.numero(), NivelTriaje.ROJO, NivelTriaje.VERDE, "Baja inválida", ahora.plusMinutes(3)));
             dao.reclasificarPersistida(nueva.numero(),NivelTriaje.VERDE,NivelTriaje.ROJO,"Empeora",ahora.plusMinutes(3));
             assertThrows(IllegalStateException.class, () -> dao.llamarSiguiente("M01", ahora.plusMinutes(4)));
             assertArrayEquals(new Llegada[]{primera}, dao.cargarAtencionesAbiertas("M01"));
             assertThrows(IllegalArgumentException.class,()->dao.finalizarAtencion(primera.numero(),"M01",1,"Tratamiento","REMISION",null,ahora.plusMinutes(5)));
-            dao.finalizarAtencion(primera.numero(),"M01",1,"Tratamiento","ALTA",null,ahora.plusMinutes(5));
+            try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
+                st.executeUpdate("UPDATE atencion SET hora_inicio = hora_inicio - interval '1 day' WHERE id_llegada = " + primera.numero());
+                assertThrows(IllegalStateException.class, () -> dao.finalizarAtencion(
+                        primera.numero(), "M01", 1, "Tratamiento", "ALTA", null, ahora.plusMinutes(5)));
+                assertArrayEquals(new Llegada[]{primera}, dao.cargarAtencionesAbiertas("M01"));
+                st.executeUpdate("UPDATE atencion SET hora_inicio = hora_inicio + interval '1 day' WHERE id_llegada = " + primera.numero());
+
+                dao.finalizarAtencion(primera.numero(),"M01",1,"Tratamiento","ALTA",null,ahora.plusMinutes(5));
+                try (ResultSet cerrada = st.executeQuery("SELECT l.estado, a.hora_fin FROM llegada l "
+                        + "JOIN atencion a ON a.id_llegada = l.id_llegada WHERE l.id_llegada = " + primera.numero())) {
+                    assertTrue(cerrada.next());
+                    assertEquals("ATENDIDO", cerrada.getString("estado"));
+                    assertEquals(ahora.plusMinutes(5), cerrada.getObject("hora_fin", LocalDateTime.class));
+                }
+            }
             assertEquals(nueva.numero(),dao.llamarSiguiente("M01",ahora.plusMinutes(6)).numero());
             ServicioAutenticacion acceso = new ServicioAutenticacion(new UsuarioJdbcDAO(ds));
             String claveDemo = "DemoGuardia2026";
@@ -82,13 +107,14 @@ class PostgreSQLIntegracionTest {
                 assertFalse(resultado.startsWith("Error"), resultado);
             }
             assertEquals(NivelTriaje.ROJO,java.util.Arrays.stream(dao.cargarEnEspera()).filter(l->l.paciente().ci().equals("00000000003")).findFirst().orElseThrow().nivel());
-            // Forzar fallo del historial después del UPDATE para comprobar atomicidad.
-            try(Connection c=ds.getConnection();Statement st=c.createStatement()) {
-                st.execute("CREATE FUNCTION fallo_historial() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Fallo de prueba'; END $$");
-                st.execute("CREATE TRIGGER fallo_historial BEFORE INSERT ON reclasificacion FOR EACH ROW EXECUTE FUNCTION fallo_historial()");
-            }
             Llegada verde=java.util.Arrays.stream(dao.cargarEnEspera()).filter(l->l.nivel()==NivelTriaje.VERDE).findFirst().orElseThrow();
-            assertThrows(SQLException.class,()->dao.reclasificarPersistida(verde.numero(),NivelTriaje.VERDE,NivelTriaje.ROJO,"Empeora",ahora.plusMinutes(6)));
+            // Rechazar el historial de esta llegada después del UPDATE para comprobar la reversión.
+            try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
+                st.execute("ALTER TABLE reclasificacion ADD CONSTRAINT fallo_historial CHECK (id_llegada <> " + verde.numero() + ")");
+            }
+            SQLException falloHistorial = assertThrows(SQLException.class, () -> dao.reclasificarPersistida(
+                    verde.numero(), NivelTriaje.VERDE, NivelTriaje.ROJO, "Empeora", ahora.plusMinutes(6)));
+            assertEquals("23514", falloHistorial.getSQLState());
             Llegada persistida=java.util.Arrays.stream(dao.cargarEnEspera()).filter(l->l.numero()==verde.numero()).findFirst().orElseThrow();
             assertEquals(NivelTriaje.VERDE,persistida.nivel());
         } finally {

@@ -73,36 +73,4 @@ CREATE TABLE atencion (
 INSERT INTO nivel_triaje VALUES ('ROJO','Atención inmediata',1,NULL),('AMARILLO','Urgente',2,30),('VERDE','Puede esperar',3,120);
 INSERT INTO estado_llegada VALUES ('EN_ESPERA','En espera'),('EN_ATENCION','En atención'),('ATENDIDO','Atendido');
 INSERT INTO destino_paciente VALUES ('ALTA','Alta'),('REMISION','Remisión al hospital'),('OBSERVACION','Ingreso en observación');
--- El nivel solo puede mejorar mientras la llegada espera.
-CREATE FUNCTION validar_cambio_nivel() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN
- IF NEW.nivel_triaje IS DISTINCT FROM OLD.nivel_triaje THEN
-  IF OLD.estado <> 'EN_ESPERA' OR NEW.estado <> 'EN_ESPERA'
-     OR (SELECT orden FROM nivel_triaje WHERE codigo=NEW.nivel_triaje)
-        >= (SELECT orden FROM nivel_triaje WHERE codigo=OLD.nivel_triaje) THEN
-   RAISE EXCEPTION 'La reclasificación debe aumentar la prioridad de una llegada en espera';
-  END IF;
- END IF;
- RETURN NEW;
-END $$;
-CREATE TRIGGER cambio_nivel BEFORE UPDATE ON llegada FOR EACH ROW EXECUTE FUNCTION validar_cambio_nivel();
--- Se comprueba al confirmar: llegada y atención se guardan juntas.
-CREATE FUNCTION validar_estado_atencion() RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE id integer; l llegada%ROWTYPE; a atencion%ROWTYPE;
-BEGIN
- IF TG_TABLE_NAME='llegada' THEN id=NEW.id_llegada; ELSE id=NEW.id_llegada; END IF;
- SELECT * INTO l FROM llegada WHERE id_llegada=id;
- SELECT * INTO a FROM atencion WHERE id_llegada=id;
- IF (l.estado='EN_ESPERA' AND a.id_atencion IS NOT NULL)
- OR (l.estado='EN_ATENCION' AND (a.id_atencion IS NULL OR a.hora_fin IS NOT NULL))
- OR (l.estado='ATENDIDO' AND (a.id_atencion IS NULL OR a.hora_fin IS NULL))
- OR (a.hora_inicio < l.fecha_hora_llegada) THEN
-  RAISE EXCEPTION 'El estado de llegada y los datos de atención no son coherentes';
- END IF;
- RETURN NULL;
-END $$;
-CREATE CONSTRAINT TRIGGER llegada_atencion AFTER INSERT OR UPDATE ON llegada DEFERRABLE INITIALLY DEFERRED
-FOR EACH ROW EXECUTE FUNCTION validar_estado_atencion();
-CREATE CONSTRAINT TRIGGER atencion_llegada AFTER INSERT OR UPDATE ON atencion DEFERRABLE INITIALLY DEFERRED
-FOR EACH ROW EXECUTE FUNCTION validar_estado_atencion();
 COMMIT;

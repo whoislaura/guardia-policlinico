@@ -208,11 +208,11 @@ El diseño desarrolla la **reclasificación de una llegada** a través de las ca
 
 ## 8. Base de datos
 
-El modelo relacional de PostgreSQL tiene 11 tablas para pacientes, médicos, guardias, usuarios, llegadas, reclasificaciones, atenciones y catálogos. Las claves foráneas vinculan cada visita con el paciente y la guardia correspondientes. Las restricciones y los disparadores verifican la coherencia entre la llegada y la atención. Un índice único parcial impide que el mismo paciente tenga dos llegadas en espera.
+El modelo relacional de PostgreSQL tiene 11 tablas para pacientes, médicos, guardias, usuarios, llegadas, reclasificaciones, atenciones y catálogos. Las claves foráneas vinculan cada visita con el paciente y la guardia correspondientes. PostgreSQL comprueba los valores y las referencias mediante restricciones. Java valida las transiciones de estado y guarda juntos los cambios de llegada y atención mediante transacciones JDBC. Un índice único parcial impide que el mismo paciente tenga dos llegadas en espera.
 
 | Script | Contenido |
 | --- | --- |
-| [01_creacion.sql](db/01_creacion.sql) | Tablas, catálogos, restricciones, índice y disparadores. |
+| [01_creacion.sql](db/01_creacion.sql) | Tablas, catálogos, restricciones e índice. |
 | [02_datos_ejemplo.sql](db/02_datos_ejemplo.sql) | Guardia de muestra, llegadas, atenciones y cuentas demo con sus hashes. |
 | [03_consultas.sql](db/03_consultas.sql) | Ocho consultas de estadísticas y alertas. Los reportes eligen la guardia más reciente con atenciones finalizadas o, si todavía no hay, la más reciente con llegadas. |
 
